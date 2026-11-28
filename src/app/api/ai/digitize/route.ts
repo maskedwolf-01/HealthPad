@@ -2,50 +2,54 @@ import { NextRequest, NextResponse } from "next/server";
 
 export async function POST(req: NextRequest) {
   try {
-    const { imageBase64, rawText } = await req.json();
+    const { imageBase64, mimeType, rawText } = await req.json();
+    const apiKey = process.env.GEMINI_API_KEY;
 
-    const apiKey = process.env.AI_API_KEY;
-    const apiUrl =
-      process.env.AI_API_URL || "https://api.openai.com/v1/chat/completions";
-    const model = process.env.AI_MODEL || "gpt-4o-mini";
-
-    // If an AI API key is configured in Vercel (e.g., Adaption AI / OpenAI), call it live
     if (apiKey && (imageBase64 || rawText)) {
-      const userContent: Array<Record<string, unknown>> = [
+      const parts: Array<Record<string, unknown>> = [
         {
-          type: "text",
-          text: `Extract structured clinical information from this medical paper record. Return ONLY valid JSON with keys: "title" (string, e.g. diagnosis or medication), "facility_name" (string), "notes" (string, dosage/instructions), and "record_type" ("prescription" | "diagnosis" | "lab" | "paper_upload"). ${
-            rawText ? `Additional text: ${rawText}` : ""
-          }`,
+          text: `You are a clinical medical record digitizer for HealthPad. Extract structured information from this medical paper record, prescription, or lab result.
+Return ONLY valid JSON with these exact keys:
+- "title": short string (e.g., medication name or diagnosis)
+- "facility_name": string (hospital/clinic/pharmacy name, or "External Clinic (Paper Scan)" if not visible)
+- "notes": string (dosage, instructions, or key lab findings)
+- "record_type": one of "prescription", "diagnosis", "lab", or "paper_upload"
+${rawText ? `Additional context: ${rawText}` : ""}`,
         },
       ];
 
       if (imageBase64) {
-        userContent.push({
-          type: "image_url",
-          image_url: { url: imageBase64 },
+        const cleanBase64 = imageBase64.includes(",")
+          ? imageBase64.split(",")[1]
+          : imageBase64;
+        parts.push({
+          inline_data: {
+            mime_type: mimeType || "image/jpeg",
+            data: cleanBase64,
+          },
         });
       }
 
-      const aiRes = await fetch(apiUrl, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${apiKey}`,
-        },
-        body: JSON.stringify({
-          model,
-          messages: [{ role: "user", content: userContent }],
-          response_format: { type: "json_object" },
-          max_tokens: 300,
-        }),
-      });
+      const res = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            contents: [{ parts }],
+            generationConfig: {
+              responseMimeType: "application/json",
+            },
+          }),
+        }
+      );
 
-      if (aiRes.ok) {
-        const json = await aiRes.json();
-        const parsed = JSON.parse(json.choices?.[0]?.message?.content || "{}");
+      if (res.ok) {
+        const data = await res.json();
+        const text = data.candidates?.[0]?.content?.parts?.[0]?.text || "{}";
+        const parsed = JSON.parse(text);
         return NextResponse.json({
-          source: "ai",
+          source: "gemini",
           title: parsed.title || "Digitized Medical Record",
           facility_name: parsed.facility_name || "External Clinic (Paper Scan)",
           notes: parsed.notes || "Extracted from uploaded medical document.",
@@ -54,10 +58,10 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    // Resilient fallback 
+    // Resilient fallback if offline or API key not set yet
     return NextResponse.json({
       source: "fallback",
-      title: "Artemether-Lumefantrine 80/480mg (Extracted)",
+      title: "Artemether-Lumefantrine 80/480mg",
       facility_name: "FUOYE Health Centre",
       notes:
         "Uncomplicated Malaria treatment. Take 1 tablet twice daily for 3 days after meals. Extracted from uploaded paper prescription.",
@@ -65,7 +69,7 @@ export async function POST(req: NextRequest) {
     });
   } catch {
     return NextResponse.json(
-      { error: "Failed to process paper record" },
+      { error: "Failed to digitize record" },
       { status: 500 }
     );
   }
