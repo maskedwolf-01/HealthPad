@@ -14,12 +14,12 @@ import {
   ArrowRight,
   ClockCounterClockwise,
   ShieldCheck,
+  LockSimple,
 } from "@phosphor-icons/react";
 import { createClient } from "@/lib/supabase/client";
 
 type RecentLog = {
   id: string;
-  facility_name: string;
   access_level: string;
   scanned_at: string;
 };
@@ -28,7 +28,8 @@ export default function ProviderScanPage() {
   const router = useRouter();
   const supabase = createClient();
 
-  const [facilityName, setFacilityName] = useState("HealthPad Provider Terminal");
+  const [facilityName, setFacilityName] = useState("Provider Terminal");
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [manualId, setManualId] = useState("");
   const [scanning, setScanning] = useState(false);
   const [cameraError, setCameraError] = useState("");
@@ -41,21 +42,29 @@ export default function ProviderScanPage() {
         data: { user },
       } = await supabase.auth.getUser();
 
-      if (user) {
-        const { data: profile } = await supabase
-          .from("profiles")
-          .select("facility_name")
-          .eq("id", user.id)
-          .single();
-
-        if (profile?.facility_name) {
-          setFacilityName(profile.facility_name);
-        }
+      if (!user) {
+        setIsAuthenticated(false);
+        setRecentLogs([]);
+        return;
       }
 
+      setIsAuthenticated(true);
+
+      const { data: profile } = await supabase
+        .from("profiles")
+        .select("facility_name")
+        .eq("id", user.id)
+        .single();
+
+      if (profile?.facility_name) {
+        setFacilityName(profile.facility_name);
+      }
+
+      // Strictly scoped to THIS provider's own scans only
       const { data: logs } = await supabase
         .from("access_logs")
-        .select("id, facility_name, access_level, scanned_at")
+        .select("id, access_level, scanned_at")
+        .eq("provider_id", user.id)
         .order("scanned_at", { ascending: false })
         .limit(5);
 
@@ -75,7 +84,9 @@ export default function ProviderScanPage() {
     const match = decodedText.match(/HP-[A-Z0-9-]+/i);
     if (match) return match[0].toUpperCase();
     const parts = decodedText.split("/").filter(Boolean);
-    return parts[parts.length - 1]?.toUpperCase() || decodedText.trim().toUpperCase();
+    return (
+      parts[parts.length - 1]?.toUpperCase() || decodedText.trim().toUpperCase()
+    );
   }
 
   async function startCamera() {
@@ -87,7 +98,7 @@ export default function ProviderScanPage() {
 
       await html5QrCode.start(
         { facingMode: "environment" },
-        { fps: 10, qrbox: { width: 230, height: 230 } },
+        { fps: 10, qrbox: { width: 220, height: 220 } },
         async (decodedText) => {
           const id = extractHealthpadId(decodedText);
           await html5QrCode.stop().catch(() => {});
@@ -126,8 +137,8 @@ export default function ProviderScanPage() {
 
   return (
     <div className="min-h-[100dvh] w-full overflow-x-hidden bg-[#F8FAFC] text-[#0A1628] flex flex-col">
-      {/* Header */}
-      <header className="bg-[#0A1628] text-white border-b border-white/10">
+      {/* Top Bar */}
+      <header className="sticky top-0 z-30 bg-[#0A1628] text-white border-b border-white/10">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
             <Link href="/">
@@ -139,24 +150,36 @@ export default function ProviderScanPage() {
             </Link>
             <span className="hidden sm:inline-block h-4 w-px bg-white/20" />
             <span className="hidden sm:inline-flex items-center gap-1.5 text-xs font-semibold text-slate-300 truncate">
-              <Hospital weight="duotone" className="w-4 h-4 text-[#6EADFF] shrink-0" />
+              <Hospital
+                weight="duotone"
+                className="w-4 h-4 text-[#6EADFF] shrink-0"
+              />
               {facilityName}
             </span>
           </div>
 
-          <button
-            onClick={handleLogout}
-            className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-300 hover:text-white transition-colors shrink-0"
-          >
-            <SignOut weight="bold" className="w-4 h-4" />
-            Sign out
-          </button>
+          {isAuthenticated ? (
+            <button
+              onClick={handleLogout}
+              className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-300 hover:text-white transition-colors shrink-0"
+            >
+              <SignOut weight="bold" className="w-4 h-4" />
+              Sign out
+            </button>
+          ) : (
+            <Link
+              href="/login"
+              className="px-4 py-1.5 rounded-full bg-[#006EFF] text-white text-xs font-bold hover:bg-[#0058CC] transition-colors shrink-0"
+            >
+              Provider Login
+            </Link>
+          )}
         </div>
       </header>
 
       {/* Main Content */}
       <main className="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-8 grid lg:grid-cols-12 gap-6 items-start">
-        {/* Left: Scanner & Lookup */}
+        {/* Left: Scanner & Manual Lookup */}
         <div className="lg:col-span-7 space-y-5">
           <div className="space-y-1">
             <div className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#006EFF]">
@@ -167,18 +190,22 @@ export default function ProviderScanPage() {
               Scan Patient HealthPad
             </h1>
             <p className="text-xs sm:text-sm text-[#475569]">
-              Scan a patient&apos;s QR code for instant Tier 1 emergency triage or
-              enter their HealthPad ID manually.
+              Scan a patient&apos;s QR code for instant Tier 1 emergency triage
+              or look up their HealthPad ID manually.
             </p>
           </div>
 
-          <div className="bg-white border border-[#E2E8F0] rounded-[24px] p-5 shadow-sm space-y-4">
-            <div className="relative w-full aspect-square max-h-[300px] rounded-2xl overflow-hidden bg-[#0A1628] flex items-center justify-center">
+          {/* Camera Viewport */}
+          <div className="bg-white border border-[#E2E8F0] rounded-[24px] p-4 sm:p-5 shadow-sm space-y-4">
+            <div className="relative w-full aspect-[4/3] sm:aspect-[16/10] rounded-2xl overflow-hidden bg-[#0A1628] flex items-center justify-center">
               <div id="qr-reader" className="w-full h-full" />
               {!scanning && (
                 <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 text-white p-6 text-center">
                   <div className="w-14 h-14 rounded-2xl bg-white/10 flex items-center justify-center">
-                    <Camera weight="duotone" className="w-8 h-8 text-[#6EADFF]" />
+                    <Camera
+                      weight="duotone"
+                      className="w-8 h-8 text-[#6EADFF]"
+                    />
                   </div>
                   <p className="text-xs sm:text-sm text-slate-300 max-w-xs">
                     Point your camera at the patient&apos;s HealthPad QR card.
@@ -212,10 +239,13 @@ export default function ProviderScanPage() {
             )}
           </div>
 
-          {/* Manual ID Fallback */}
-          <div className="bg-white border border-[#E2E8F0] rounded-[24px] p-5 shadow-sm space-y-3">
+          {/* Manual ID Lookup */}
+          <div className="bg-white border border-[#E2E8F0] rounded-[24px] p-4 sm:p-5 shadow-sm space-y-3">
             <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#64748B]">
-              <MagnifyingGlass weight="bold" className="w-4 h-4 text-[#006EFF]" />
+              <MagnifyingGlass
+                weight="bold"
+                className="w-4 h-4 text-[#006EFF]"
+              />
               Manual HealthPad ID Lookup
             </div>
 
@@ -239,63 +269,82 @@ export default function ProviderScanPage() {
           </div>
         </div>
 
-        {/* Right: Institutional Activity & Status */}
+        {/* Right: Scoped Facility Status & Activity */}
         <div className="lg:col-span-5 space-y-5">
           <div className="bg-[#0A1628] text-white rounded-[24px] p-6 space-y-4">
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold uppercase tracking-wider text-[#6EADFF]">
-                Facility Status
+                Facility Node
               </span>
               <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-300 text-[10px] font-bold">
                 <ShieldCheck weight="fill" className="w-3.5 h-3.5" />
-                Verified Node
+                {isAuthenticated ? "Verified Session" : "Emergency Mode"}
               </span>
             </div>
+
             <div>
               <p className="text-lg font-bold">{facilityName}</p>
               <p className="text-xs text-slate-400 mt-0.5">
-                All scans and clinical entries are cryptographically timestamped.
+                All scans and clinical entries are timestamped and logged to the
+                patient&apos;s audit trail.
               </p>
             </div>
+
             <div className="grid grid-cols-2 gap-3 pt-1">
               <div className="bg-white/10 rounded-xl p-3">
-                <p className="text-[11px] text-slate-300">Recent Scans</p>
+                <p className="text-[11px] text-slate-300">Your Recent Scans</p>
                 <p className="text-2xl font-bold mt-0.5">{recentLogs.length}</p>
               </div>
               <div className="bg-white/10 rounded-xl p-3">
                 <p className="text-[11px] text-slate-300">Allergy Guard</p>
-                <p className="text-sm font-bold text-emerald-300 mt-1.5">Active</p>
+                <p className="text-sm font-bold text-emerald-300 mt-1.5">
+                  Active
+                </p>
               </div>
             </div>
           </div>
 
           <div className="bg-white border border-[#E2E8F0] rounded-[24px] p-5 shadow-sm space-y-3">
             <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#64748B]">
-              <ClockCounterClockwise weight="duotone" className="w-4 h-4 text-[#006EFF]" />
-              Recent Facility Verifications
+              <ClockCounterClockwise
+                weight="duotone"
+                className="w-4 h-4 text-[#006EFF]"
+              />
+              Your Facility&apos;s Recent Scans
             </div>
 
-            {recentLogs.length === 0 ? (
-              <p className="text-xs text-[#64748B] py-4 text-center">
-                No patient verifications logged yet.
+            {!isAuthenticated ? (
+              <div className="py-5 text-center space-y-2">
+                <LockSimple
+                  weight="duotone"
+                  className="w-7 h-7 text-[#94A3B8] mx-auto"
+                />
+                <p className="text-xs text-[#64748B]">
+                  Sign in with a verified provider account to view your
+                  facility&apos;s scan history.
+                </p>
+              </div>
+            ) : recentLogs.length === 0 ? (
+              <p className="text-xs text-[#64748B] py-5 text-center">
+                No patient verifications logged by your facility yet.
               </p>
             ) : (
-              <div className="space-y-2.5">
+              <div className="space-y-2">
                 {recentLogs.map((log) => (
                   <div
                     key={log.id}
                     className="flex items-center justify-between gap-2 p-3 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0]"
                   >
                     <div className="min-w-0">
-                      <p className="text-xs font-bold text-[#0A1628] truncate">
-                        {log.facility_name}
+                      <p className="text-xs font-bold text-[#0A1628]">
+                        Patient Passport Verified
                       </p>
                       <p className="text-[11px] text-[#64748B]">
-                        {new Date(log.scanned_at).toLocaleTimeString()}
+                        {new Date(log.scanned_at).toLocaleString()}
                       </p>
                     </div>
                     <span
-                      className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase shrink-0 ${
+                      className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase shrink-0 ${
                         log.access_level === "full"
                           ? "bg-[#EFF6FF] text-[#006EFF]"
                           : "bg-red-50 text-red-700"
