@@ -75,7 +75,7 @@ export default function PatientDashboard() {
   const [loading, setLoading] = useState(true);
   const [liveToast, setLiveToast] = useState<string | null>(null);
 
-  // Gemini Paper Digitizer State
+  // Paper Scan State
   const [digitizeOpen, setDigitizeOpen] = useState(false);
   const [paperTitle, setPaperTitle] = useState("");
   const [paperFacility, setPaperFacility] = useState("");
@@ -84,11 +84,11 @@ export default function PatientDashboard() {
   const [scanningPhoto, setScanningPhoto] = useState(false);
   const [savingRecord, setSavingRecord] = useState(false);
 
-  // Ask HealthPad AI State
+  // Ask AI State
   const [messages, setMessages] = useState<ChatMessage[]>([
     {
       role: "ai",
-      text: "Hi! I'm HealthPad AI powered by Gemini. Ask me anything about your vitals, allergies, or past prescriptions.",
+      text: "Hi! Ask me anything about your blood group, allergies, or past prescriptions.",
     },
   ]);
   const [chatInput, setChatInput] = useState("");
@@ -146,7 +146,7 @@ export default function PatientDashboard() {
           (payload) => {
             const newRec = payload.new as MedicalRecord;
             setRecords((prev) => [newRec, ...prev]);
-            setLiveToast(`New verified record added by ${newRec.facility_name}`);
+            setLiveToast(`${newRec.facility_name} added a new record for you`);
             setTimeout(() => setLiveToast(null), 5000);
           }
         )
@@ -161,7 +161,7 @@ export default function PatientDashboard() {
           (payload) => {
             const newLog = payload.new as AccessLog;
             setLogs((prev) => [newLog, ...prev]);
-            setLiveToast(`Passport scanned by ${newLog.facility_name} (${newLog.access_level})`);
+            setLiveToast(`${newLog.facility_name} just scanned your card`);
             setTimeout(() => setLiveToast(null), 5000);
           }
         )
@@ -212,7 +212,7 @@ export default function PatientDashboard() {
       .from("medical_records")
       .insert({
         patient_id: profile.id,
-        facility_name: paperFacility || "Uploaded Paper Record",
+        facility_name: paperFacility || "Paper Record",
         record_type: paperType,
         title: paperTitle,
         notes: paperNotes,
@@ -253,12 +253,12 @@ export default function PatientDashboard() {
       const data = await res.json();
       setMessages((prev) => [
         ...prev,
-        { role: "ai", text: data.reply || "No response received." },
+        { role: "ai", text: data.reply || "Sorry, I didn't get a reply." },
       ]);
     } catch {
       setMessages((prev) => [
         ...prev,
-        { role: "ai", text: "Network error. Please try again." },
+        { role: "ai", text: "Network issue. Please try again." },
       ]);
     } finally {
       setAiThinking(false);
@@ -285,7 +285,7 @@ export default function PatientDashboard() {
 
   return (
     <div className="min-h-[100dvh] bg-[#F8FAFC] text-[#0A1628] pb-24">
-      {/* Live Realtime Toast */}
+      {/* Live Toast */}
       {liveToast && (
         <div className="fixed top-4 left-1/2 -translate-x-1/2 z-50 w-[92%] max-w-[400px] bg-[#0A1628] text-white px-4 py-3 rounded-2xl shadow-xl flex items-center gap-2.5 text-xs font-semibold">
           <CheckCircle weight="fill" className="w-5 h-5 text-[#6EADFF] shrink-0" />
@@ -306,14 +306,14 @@ export default function PatientDashboard() {
             className="inline-flex items-center gap-1.5 text-xs font-bold text-[#64748B] hover:text-[#0A1628]"
           >
             <SignOut weight="bold" className="w-4 h-4" />
-            Sign out
+            Log out
           </button>
         </div>
       </header>
 
       {/* Main Content */}
       <main className="max-w-[520px] mx-auto px-4 pt-5 space-y-5">
-        {/* TAB 1: PASSPORT */}
+        {/* TAB 1: MY CARD */}
         {tab === "passport" && (
           <div className="space-y-4">
             <div className="bg-[#0A1628] rounded-[26px] p-4 shadow-xl space-y-4">
@@ -325,7 +325,7 @@ export default function PatientDashboard() {
                     className="h-4 w-auto object-contain"
                   />
                   <span className="text-[10px] font-bold tracking-widest uppercase text-[#64748B]">
-                    Digital Passport
+                    Health Card
                   </span>
                 </div>
 
@@ -340,7 +340,7 @@ export default function PatientDashboard() {
                   </p>
                   {profile.date_of_birth && (
                     <p className="text-xs text-[#64748B]">
-                      DOB: {profile.date_of_birth}
+                      Born: {profile.date_of_birth}
                     </p>
                   )}
                 </div>
@@ -354,7 +354,7 @@ export default function PatientDashboard() {
                     bgColor="#FFFFFF"
                   />
                   <p className="text-[11px] font-semibold text-[#64748B]">
-                    Scan at any HealthPad hospital or pharmacy
+                    Show this code at any clinic or pharmacy
                   </p>
                 </div>
 
@@ -380,7 +380,7 @@ export default function PatientDashboard() {
                       className="w-5 h-5 text-red-600 shrink-0 mt-0.5"
                     />
                     <div className="text-xs">
-                      <p className="font-bold text-red-800">Severe Allergies</p>
+                      <p className="font-bold text-red-800">Allergies</p>
                       <p className="text-red-700 font-medium">
                         {vitals.allergies.join(", ")}
                       </p>
@@ -392,7 +392,7 @@ export default function PatientDashboard() {
               <div className="flex items-center justify-between px-2 text-white">
                 <div className="flex items-center gap-2 text-xs">
                   <ShieldCheck weight="fill" className="w-4 h-4 text-[#6EADFF]" />
-                  <span className="text-white/80">Consent PIN:</span>
+                  <span className="text-white/80">Your 4-digit PIN:</span>
                   <span className="font-bold tracking-widest">
                     {showPin ? vitals.access_pin : "••••"}
                   </span>
@@ -400,7 +400,7 @@ export default function PatientDashboard() {
                 <button
                   onClick={() => setShowPin(!showPin)}
                   className="text-white/80 hover:text-white p-1"
-                  aria-label="Toggle PIN"
+                  aria-label="Show or hide PIN"
                 >
                   {showPin ? <EyeSlash className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
@@ -411,10 +411,10 @@ export default function PatientDashboard() {
               <div className="bg-white border border-[#E2E8F0] rounded-2xl p-4 flex items-center justify-between">
                 <div className="space-y-0.5">
                   <p className="text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
-                    Emergency Contact
+                    Who to Call in an Emergency
                   </p>
                   <p className="text-sm font-bold text-[#0A1628]">
-                    {vitals.emergency_contact_name || "Next of Kin"}
+                    {vitals.emergency_contact_name || "Emergency Contact"}
                   </p>
                   <p className="text-xs text-[#475569]">
                     {vitals.emergency_contact_phone}
@@ -431,17 +431,17 @@ export default function PatientDashboard() {
           </div>
         )}
 
-        {/* TAB 2: TIMELINE */}
+        {/* TAB 2: MY RECORDS */}
         {tab === "timeline" && (
           <div className="space-y-4">
             <div className="flex items-center justify-between">
-              <h2 className="text-lg font-bold text-[#0A1628]">Medical Timeline</h2>
+              <h2 className="text-lg font-bold text-[#0A1628]">My Records</h2>
               <button
                 onClick={() => setDigitizeOpen(true)}
                 className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[#006EFF] text-white text-xs font-bold shadow-sm"
               >
                 <Camera weight="bold" className="w-4 h-4" />
-                Scan Paper (AI)
+                Scan a Paper
               </button>
             </div>
 
@@ -450,7 +450,7 @@ export default function PatientDashboard() {
                 <FirstAidKit weight="duotone" className="w-10 h-10 text-[#94A3B8] mx-auto" />
                 <p className="text-sm font-bold text-[#0A1628]">No records yet</p>
                 <p className="text-xs text-[#64748B]">
-                  Scan an old paper prescription with Gemini AI or let a hospital log your visit.
+                  Snap a photo of an old prescription or let a doctor add your next visit here.
                 </p>
               </div>
             ) : (
@@ -486,24 +486,22 @@ export default function PatientDashboard() {
           </div>
         )}
 
-        {/* TAB 3: ASK HEALTHPAD AI (GEMINI) */}
+        {/* TAB 3: ASK AI */}
         {tab === "ai" && (
           <div className="space-y-4">
-            <div className="flex items-center justify-between">
-              <div>
-                <h2 className="text-lg font-bold text-[#0A1628]">HealthPad AI</h2>
-                <p className="text-xs text-[#64748B]">
-                  Powered by Google Gemini · Grounded in your records
-                </p>
-              </div>
+            <div>
+              <h2 className="text-lg font-bold text-[#0A1628]">Health Helper</h2>
+              <p className="text-xs text-[#64748B]">
+                Ask anything about your health records · Powered by Gemini
+              </p>
             </div>
 
             {/* Quick Prompts */}
             <div className="flex flex-wrap gap-2">
               {[
-                "Summarize my health profile",
-                "What drugs should I avoid?",
-                "Explain my latest record",
+                "Summary of my health",
+                "Drugs I should avoid",
+                "Explain my last visit",
               ].map((prompt) => (
                 <button
                   key={prompt}
@@ -536,7 +534,7 @@ export default function PatientDashboard() {
               ))}
               {aiThinking && (
                 <div className="text-xs font-semibold text-[#64748B] animate-pulse">
-                  Gemini is reviewing your records...
+                  Checking your records...
                 </div>
               )}
             </div>
@@ -553,7 +551,7 @@ export default function PatientDashboard() {
                 type="text"
                 value={chatInput}
                 onChange={(e) => setChatInput(e.target.value)}
-                placeholder="Ask about your prescriptions or allergies..."
+                placeholder="Ask about your drugs, allergies, or visits..."
                 className="flex-1 h-11 px-4 rounded-full bg-white border border-[#CBD5E1] text-sm focus:outline-none focus:border-[#006EFF]"
               />
               <button
@@ -568,22 +566,22 @@ export default function PatientDashboard() {
           </div>
         )}
 
-        {/* TAB 4: AUDIT LOG */}
+        {/* TAB 4: ACTIVITY */}
         {tab === "audit" && (
           <div className="space-y-4">
             <div>
-              <h2 className="text-lg font-bold text-[#0A1628]">Access Audit Log</h2>
+              <h2 className="text-lg font-bold text-[#0A1628]">Who Checked My Card</h2>
               <p className="text-xs text-[#64748B]">
-                Every hospital or pharmacy scan of your passport is logged here.
+                See every clinic or pharmacy that scanned your code.
               </p>
             </div>
 
             {logs.length === 0 ? (
               <div className="bg-white border border-[#E2E8F0] rounded-2xl p-8 text-center space-y-2">
                 <ShieldCheck weight="duotone" className="w-10 h-10 text-[#94A3B8] mx-auto" />
-                <p className="text-sm font-bold text-[#0A1628]">No scans recorded yet</p>
+                <p className="text-sm font-bold text-[#0A1628]">No scans yet</p>
                 <p className="text-xs text-[#64748B]">
-                  When a provider scans your QR code, you&apos;ll see it here instantly.
+                  Whenever a clinic scans your QR code, it will show up here right away.
                 </p>
               </div>
             ) : (
@@ -608,7 +606,7 @@ export default function PatientDashboard() {
                           : "bg-red-50 text-red-700"
                       }`}
                     >
-                      {log.access_level}
+                      {log.access_level === "full" ? "Full View" : "Emergency"}
                     </span>
                   </div>
                 ))}
@@ -618,17 +616,17 @@ export default function PatientDashboard() {
         )}
       </main>
 
-      {/* GEMINI VISION PAPER DIGITIZER MODAL */}
+      {/* ADD PAPER RECORD MODAL */}
       {digitizeOpen && (
         <div className="fixed inset-0 z-50 bg-[#0A1628]/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-4">
           <div className="w-full max-w-[440px] bg-white rounded-[24px] p-5 space-y-4 shadow-2xl">
             <div className="flex items-center justify-between">
               <div>
                 <h3 className="text-base font-bold text-[#0A1628]">
-                  Digitize Paper Record
+                  Add a Paper Record
                 </h3>
                 <p className="text-[11px] text-[#64748B]">
-                  Upload a photo—Gemini Vision extracts the details automatically.
+                  Snap or pick a photo and we&apos;ll fill in the details for you.
                 </p>
               </div>
               <button
@@ -644,8 +642,8 @@ export default function PatientDashboard() {
               <UploadSimple weight="bold" className="w-4 h-4" />
               <span>
                 {scanningPhoto
-                  ? "Gemini is reading your prescription..."
-                  : "Take or Upload Photo of Paper Record"}
+                  ? "Reading your paper..."
+                  : "Snap or Pick a Photo"}
               </span>
               <input
                 type="file"
@@ -658,19 +656,19 @@ export default function PatientDashboard() {
 
             <form onSubmit={handleDigitizeSubmit} className="space-y-3">
               <div className="space-y-1">
-                <label className="text-xs font-semibold">Record Title</label>
+                <label className="text-xs font-semibold">What is it for?</label>
                 <input
                   type="text"
                   required
                   value={paperTitle}
                   onChange={(e) => setPaperTitle(e.target.value)}
-                  placeholder="e.g. Malaria Lab Result / Prescription"
+                  placeholder="e.g. Malaria drugs or Blood test"
                   className="w-full h-11 px-3.5 rounded-xl border border-[#CBD5E1] text-sm focus:outline-none focus:border-[#006EFF]"
                 />
               </div>
 
               <div className="space-y-1">
-                <label className="text-xs font-semibold">Hospital / Clinic Name</label>
+                <label className="text-xs font-semibold">Hospital or Clinic Name</label>
                 <input
                   type="text"
                   required
@@ -682,12 +680,12 @@ export default function PatientDashboard() {
               </div>
 
               <div className="space-y-1">
-                <label className="text-xs font-semibold">Notes / Medications</label>
+                <label className="text-xs font-semibold">Details / Drugs</label>
                 <textarea
                   rows={3}
                   value={paperNotes}
                   onChange={(e) => setPaperNotes(e.target.value)}
-                  placeholder="Dosage, instructions, or test results..."
+                  placeholder="How to take it, dosage, or test results..."
                   className="w-full p-3 rounded-xl border border-[#CBD5E1] text-sm focus:outline-none focus:border-[#006EFF]"
                 />
               </div>
@@ -697,7 +695,7 @@ export default function PatientDashboard() {
                 disabled={savingRecord || scanningPhoto}
                 className="w-full h-11 rounded-full bg-brand-gradient text-white text-sm font-bold disabled:opacity-60"
               >
-                {savingRecord ? "Saving to Timeline..." : "Save to HealthPad"}
+                {savingRecord ? "Saving..." : "Save Record"}
               </button>
             </form>
           </div>
@@ -714,7 +712,7 @@ export default function PatientDashboard() {
             }`}
           >
             <QrCode weight={tab === "passport" ? "fill" : "duotone"} className="w-5 h-5" />
-            Passport
+            My Card
           </button>
           <button
             onClick={() => setTab("timeline")}
@@ -723,7 +721,7 @@ export default function PatientDashboard() {
             }`}
           >
             <ClipboardText weight={tab === "timeline" ? "fill" : "duotone"} className="w-5 h-5" />
-            Timeline
+            Records
           </button>
           <button
             onClick={() => setTab("ai")}
@@ -741,7 +739,7 @@ export default function PatientDashboard() {
             }`}
           >
             <ClockCounterClockwise weight={tab === "audit" ? "fill" : "duotone"} className="w-5 h-5" />
-            Audit
+            Activity
           </button>
         </div>
       </nav>
