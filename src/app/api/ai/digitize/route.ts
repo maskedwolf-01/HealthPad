@@ -4,6 +4,7 @@ export async function POST(req: NextRequest) {
   try {
     const { imageBase64, mimeType, rawText } = await req.json();
     const apiKey = process.env.GEMINI_API_KEY;
+    const model = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
 
     if (apiKey && (imageBase64 || rawText)) {
       const parts: Array<Record<string, unknown>> = [
@@ -31,7 +32,7 @@ ${rawText ? `Additional context: ${rawText}` : ""}`,
       }
 
       const res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`,
+        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`,
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
