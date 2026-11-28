@@ -17,6 +17,9 @@ import {
   EyeSlash,
   FirstAidKit,
   PhoneCall,
+  Robot,
+  PaperPlaneRight,
+  UploadSimple,
 } from "@phosphor-icons/react";
 import { createClient } from "@/lib/supabase/client";
 
@@ -54,11 +57,16 @@ type AccessLog = {
   scanned_at: string;
 };
 
+type ChatMessage = {
+  role: "user" | "ai";
+  text: string;
+};
+
 export default function PatientDashboard() {
   const router = useRouter();
   const supabase = createClient();
 
-  const [tab, setTab] = useState<"passport" | "timeline" | "audit">("passport");
+  const [tab, setTab] = useState<"passport" | "timeline" | "ai" | "audit">("passport");
   const [profile, setProfile] = useState<Profile | null>(null);
   const [vitals, setVitals] = useState<Vitals | null>(null);
   const [records, setRecords] = useState<MedicalRecord[]>([]);
@@ -67,12 +75,24 @@ export default function PatientDashboard() {
   const [loading, setLoading] = useState(true);
   const [liveToast, setLiveToast] = useState<string | null>(null);
 
-  // Paper Digitizer Modal State
+  // Gemini Paper Digitizer State
   const [digitizeOpen, setDigitizeOpen] = useState(false);
   const [paperTitle, setPaperTitle] = useState("");
   const [paperFacility, setPaperFacility] = useState("");
   const [paperNotes, setPaperNotes] = useState("");
-  const [extracting, setExtracting] = useState(false);
+  const [paperType, setPaperType] = useState("paper_upload");
+  const [scanningPhoto, setScanningPhoto] = useState(false);
+  const [savingRecord, setSavingRecord] = useState(false);
+
+  // Ask HealthPad AI State
+  const [messages, setMessages] = useState<ChatMessage[]>([
+    {
+      role: "ai",
+      text: "Hi! I'm HealthPad AI powered by Gemini. Ask me anything about your vitals, allergies, or past prescriptions.",
+    },
+  ]);
+  const [chatInput, setChatInput] = useState("");
+  const [aiThinking, setAiThinking] = useState(false);
 
   useEffect(() => {
     let channel: ReturnType<typeof supabase.channel> | null = null;
@@ -113,7 +133,6 @@ export default function PatientDashboard() {
       setLogs(logRes.data || []);
       setLoading(false);
 
-      // Subscribe to live Provider writes & QR scans
       channel = supabase
         .channel("patient-live-updates")
         .on(
@@ -156,17 +175,45 @@ export default function PatientDashboard() {
     };
   }, [router, supabase]);
 
+  async function handlePhotoUpload(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setScanningPhoto(true);
+    const reader = new FileReader();
+    reader.onloadend = async () => {
+      try {
+        const res = await fetch("/api/ai/digitize", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            imageBase64: reader.result,
+            mimeType: file.type,
+          }),
+        });
+        const data = await res.json();
+        if (data.title) setPaperTitle(data.title);
+        if (data.facility_name) setPaperFacility(data.facility_name);
+        if (data.notes) setPaperNotes(data.notes);
+        if (data.record_type) setPaperType(data.record_type);
+      } finally {
+        setScanningPhoto(false);
+      }
+    };
+    reader.readAsDataURL(file);
+  }
+
   async function handleDigitizeSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!profile) return;
-    setExtracting(true);
+    setSavingRecord(true);
 
     const { data, error } = await supabase
       .from("medical_records")
       .insert({
         patient_id: profile.id,
         facility_name: paperFacility || "Uploaded Paper Record",
-        record_type: "paper_upload",
+        record_type: paperType,
         title: paperTitle,
         notes: paperNotes,
         verified: false,
@@ -179,9 +226,43 @@ export default function PatientDashboard() {
       setPaperTitle("");
       setPaperFacility("");
       setPaperNotes("");
+      setPaperType("paper_upload");
       setDigitizeOpen(false);
     }
-    setExtracting(false);
+    setSavingRecord(false);
+  }
+
+  async function askAi(questionText: string) {
+    const q = questionText.trim();
+    if (!q || aiThinking) return;
+
+    setMessages((prev) => [...prev, { role: "user", text: q }]);
+    setChatInput("");
+    setAiThinking(true);
+
+    try {
+      const res = await fetch("/api/ai/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          question: q,
+          vitals,
+          records,
+        }),
+      });
+      const data = await res.json();
+      setMessages((prev) => [
+        ...prev,
+        { role: "ai", text: data.reply || "No response received." },
+      ]);
+    } catch {
+      setMessages((prev) => [
+        ...prev,
+        { role: "ai", text: "Network error. Please try again." },
+      ]);
+    } finally {
+      setAiThinking(false);
+    }
   }
 
   async function handleLogout() {
@@ -214,7 +295,7 @@ export default function PatientDashboard() {
 
       {/* Top Header */}
       <header className="sticky top-0 z-30 bg-white border-b border-[#E2E8F0]">
-        <div className="max-w-[460px] mx-auto px-4 h-14 flex items-center justify-between">
+        <div className="max-w-[520px] mx-auto px-4 h-14 flex items-center justify-between">
           <img
             src="/images/logo-blue.png"
             alt="HealthPad"
@@ -231,7 +312,7 @@ export default function PatientDashboard() {
       </header>
 
       {/* Main Content */}
-      <main className="max-w-[460px] mx-auto px-4 pt-5 space-y-5">
+      <main className="max-w-[520px] mx-auto px-4 pt-5 space-y-5">
         {/* TAB 1: PASSPORT */}
         {tab === "passport" && (
           <div className="space-y-4">
@@ -250,23 +331,20 @@ export default function PatientDashboard() {
 
                 <div className="h-px bg-[#E2E8F0]" />
 
-                <div className="flex items-center justify-between gap-3">
-                  <div className="min-w-0 space-y-0.5">
-                    <h1 className="text-xl font-bold text-[#0A1628] truncate">
-                      {profile.full_name}
-                    </h1>
-                    <p className="text-sm font-bold text-[#006EFF]">
-                      {profile.healthpad_id}
+                <div className="min-w-0 space-y-0.5">
+                  <h1 className="text-xl font-bold text-[#0A1628] truncate">
+                    {profile.full_name}
+                  </h1>
+                  <p className="text-sm font-bold text-[#006EFF]">
+                    {profile.healthpad_id}
+                  </p>
+                  {profile.date_of_birth && (
+                    <p className="text-xs text-[#64748B]">
+                      DOB: {profile.date_of_birth}
                     </p>
-                    {profile.date_of_birth && (
-                      <p className="text-xs text-[#64748B]">
-                        DOB: {profile.date_of_birth}
-                      </p>
-                    )}
-                  </div>
+                  )}
                 </div>
 
-                {/* High-Contrast Quiet-Zone QR */}
                 <div className="bg-white border-2 border-[#E2E8F0] rounded-2xl p-4 flex flex-col items-center justify-center gap-2">
                   <QRCodeSVG
                     value={qrUrl}
@@ -280,7 +358,6 @@ export default function PatientDashboard() {
                   </p>
                 </div>
 
-                {/* Vitals Grid */}
                 <div className="grid grid-cols-2 gap-2.5">
                   <div className="bg-[#F1F5F9] rounded-xl p-3">
                     <p className="text-[11px] text-[#64748B]">Blood Group</p>
@@ -296,7 +373,6 @@ export default function PatientDashboard() {
                   </div>
                 </div>
 
-                {/* Allergy Alert */}
                 {vitals.allergies && vitals.allergies.length > 0 && (
                   <div className="rounded-xl bg-red-50 border border-red-200 p-3 flex items-start gap-2.5">
                     <WarningOctagon
@@ -313,7 +389,6 @@ export default function PatientDashboard() {
                 )}
               </div>
 
-              {/* Consent PIN Bar */}
               <div className="flex items-center justify-between px-2 text-white">
                 <div className="flex items-center gap-2 text-xs">
                   <ShieldCheck weight="fill" className="w-4 h-4 text-[#6EADFF]" />
@@ -332,7 +407,6 @@ export default function PatientDashboard() {
               </div>
             </div>
 
-            {/* Emergency Contact Card */}
             {vitals.emergency_contact_phone && (
               <div className="bg-white border border-[#E2E8F0] rounded-2xl p-4 flex items-center justify-between">
                 <div className="space-y-0.5">
@@ -364,10 +438,10 @@ export default function PatientDashboard() {
               <h2 className="text-lg font-bold text-[#0A1628]">Medical Timeline</h2>
               <button
                 onClick={() => setDigitizeOpen(true)}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[#006EFF] text-white text-xs font-bold"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[#006EFF] text-white text-xs font-bold shadow-sm"
               >
                 <Camera weight="bold" className="w-4 h-4" />
-                Digitize Paper
+                Scan Paper (AI)
               </button>
             </div>
 
@@ -376,7 +450,7 @@ export default function PatientDashboard() {
                 <FirstAidKit weight="duotone" className="w-10 h-10 text-[#94A3B8] mx-auto" />
                 <p className="text-sm font-bold text-[#0A1628]">No records yet</p>
                 <p className="text-xs text-[#64748B]">
-                  Records logged by hospitals or digitized from paper will appear here.
+                  Scan an old paper prescription with Gemini AI or let a hospital log your visit.
                 </p>
               </div>
             ) : (
@@ -412,7 +486,89 @@ export default function PatientDashboard() {
           </div>
         )}
 
-        {/* TAB 3: AUDIT LOG */}
+        {/* TAB 3: ASK HEALTHPAD AI (GEMINI) */}
+        {tab === "ai" && (
+          <div className="space-y-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <h2 className="text-lg font-bold text-[#0A1628]">HealthPad AI</h2>
+                <p className="text-xs text-[#64748B]">
+                  Powered by Google Gemini · Grounded in your records
+                </p>
+              </div>
+            </div>
+
+            {/* Quick Prompts */}
+            <div className="flex flex-wrap gap-2">
+              {[
+                "Summarize my health profile",
+                "What drugs should I avoid?",
+                "Explain my latest record",
+              ].map((prompt) => (
+                <button
+                  key={prompt}
+                  type="button"
+                  onClick={() => askAi(prompt)}
+                  className="px-3 py-1.5 rounded-full bg-white border border-[#CBD5E1] text-xs font-semibold text-[#0A1628] hover:border-[#006EFF] hover:text-[#006EFF] transition-colors"
+                >
+                  {prompt}
+                </button>
+              ))}
+            </div>
+
+            {/* Messages */}
+            <div className="bg-white border border-[#E2E8F0] rounded-2xl p-4 space-y-3 min-h-[280px] max-h-[380px] overflow-y-auto">
+              {messages.map((m, idx) => (
+                <div
+                  key={idx}
+                  className={`flex ${m.role === "user" ? "justify-end" : "justify-start"}`}
+                >
+                  <div
+                    className={`max-w-[85%] rounded-2xl px-3.5 py-2.5 text-xs sm:text-sm leading-relaxed whitespace-pre-wrap ${
+                      m.role === "user"
+                        ? "bg-[#006EFF] text-white"
+                        : "bg-[#F1F5F9] text-[#0A1628]"
+                    }`}
+                  >
+                    {m.text}
+                  </div>
+                </div>
+              ))}
+              {aiThinking && (
+                <div className="text-xs font-semibold text-[#64748B] animate-pulse">
+                  Gemini is reviewing your records...
+                </div>
+              )}
+            </div>
+
+            {/* Input */}
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                askAi(chatInput);
+              }}
+              className="flex gap-2"
+            >
+              <input
+                type="text"
+                value={chatInput}
+                onChange={(e) => setChatInput(e.target.value)}
+                placeholder="Ask about your prescriptions or allergies..."
+                className="flex-1 h-11 px-4 rounded-full bg-white border border-[#CBD5E1] text-sm focus:outline-none focus:border-[#006EFF]"
+              />
+              <button
+                type="submit"
+                disabled={aiThinking}
+                className="w-11 h-11 rounded-full bg-[#006EFF] text-white flex items-center justify-center shrink-0 disabled:opacity-50"
+                aria-label="Send"
+              >
+                <PaperPlaneRight weight="fill" className="w-5 h-5" />
+              </button>
+            </form>
+          </div>
+        )}
+
+        {/* TAB 4: AUDIT LOG */}
         {tab === "audit" && (
           <div className="space-y-4">
             <div>
@@ -462,14 +618,19 @@ export default function PatientDashboard() {
         )}
       </main>
 
-      {/* Digitize Paper Record Modal */}
+      {/* GEMINI VISION PAPER DIGITIZER MODAL */}
       {digitizeOpen && (
         <div className="fixed inset-0 z-50 bg-[#0A1628]/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-4">
-          <div className="w-full max-w-[420px] bg-white rounded-[24px] p-5 space-y-4 shadow-2xl">
+          <div className="w-full max-w-[440px] bg-white rounded-[24px] p-5 space-y-4 shadow-2xl">
             <div className="flex items-center justify-between">
-              <h3 className="text-base font-bold text-[#0A1628]">
-                Digitize Paper Record
-              </h3>
+              <div>
+                <h3 className="text-base font-bold text-[#0A1628]">
+                  Digitize Paper Record
+                </h3>
+                <p className="text-[11px] text-[#64748B]">
+                  Upload a photo—Gemini Vision extracts the details automatically.
+                </p>
+              </div>
               <button
                 onClick={() => setDigitizeOpen(false)}
                 className="p-1 text-[#64748B]"
@@ -477,6 +638,23 @@ export default function PatientDashboard() {
                 <X className="w-5 h-5" />
               </button>
             </div>
+
+            {/* Photo Upload Trigger */}
+            <label className="flex items-center justify-center gap-2 w-full py-3.5 px-4 rounded-xl border-2 border-dashed border-[#006EFF]/40 bg-[#EFF6FF] text-[#006EFF] text-xs font-bold cursor-pointer hover:bg-[#DEECFF] transition-colors">
+              <UploadSimple weight="bold" className="w-4 h-4" />
+              <span>
+                {scanningPhoto
+                  ? "Gemini is reading your prescription..."
+                  : "Take or Upload Photo of Paper Record"}
+              </span>
+              <input
+                type="file"
+                accept="image/*"
+                capture="environment"
+                onChange={handlePhotoUpload}
+                className="hidden"
+              />
+            </label>
 
             <form onSubmit={handleDigitizeSubmit} className="space-y-3">
               <div className="space-y-1">
@@ -498,7 +676,7 @@ export default function PatientDashboard() {
                   required
                   value={paperFacility}
                   onChange={(e) => setPaperFacility(e.target.value)}
-                  placeholder="e.g. LUTH / FUOYE Health Centre"
+                  placeholder="e.g. FUOYE Health Centre"
                   className="w-full h-11 px-3.5 rounded-xl border border-[#CBD5E1] text-sm focus:outline-none focus:border-[#006EFF]"
                 />
               </div>
@@ -509,26 +687,26 @@ export default function PatientDashboard() {
                   rows={3}
                   value={paperNotes}
                   onChange={(e) => setPaperNotes(e.target.value)}
-                  placeholder="e.g. Artemether-Lumefantrine 80/480mg twice daily for 3 days"
+                  placeholder="Dosage, instructions, or test results..."
                   className="w-full p-3 rounded-xl border border-[#CBD5E1] text-sm focus:outline-none focus:border-[#006EFF]"
                 />
               </div>
 
               <button
                 type="submit"
-                disabled={extracting}
+                disabled={savingRecord || scanningPhoto}
                 className="w-full h-11 rounded-full bg-brand-gradient text-white text-sm font-bold disabled:opacity-60"
               >
-                {extracting ? "Saving to Timeline..." : "Save to HealthPad"}
+                {savingRecord ? "Saving to Timeline..." : "Save to HealthPad"}
               </button>
             </form>
           </div>
         </div>
       )}
 
-      {/* Fixed Bottom Navigation */}
+      {/* Fixed Bottom Navigation (4 Tabs) */}
       <nav className="fixed bottom-0 inset-x-0 z-40 bg-white border-t border-[#E2E8F0]">
-        <div className="max-w-[460px] mx-auto grid grid-cols-3 h-16">
+        <div className="max-w-[520px] mx-auto grid grid-cols-4 h-16">
           <button
             onClick={() => setTab("passport")}
             className={`flex flex-col items-center justify-center gap-1 text-[11px] font-bold ${
@@ -548,13 +726,22 @@ export default function PatientDashboard() {
             Timeline
           </button>
           <button
+            onClick={() => setTab("ai")}
+            className={`flex flex-col items-center justify-center gap-1 text-[11px] font-bold ${
+              tab === "ai" ? "text-[#006EFF]" : "text-[#64748B]"
+            }`}
+          >
+            <Robot weight={tab === "ai" ? "fill" : "duotone"} className="w-5 h-5" />
+            Ask AI
+          </button>
+          <button
             onClick={() => setTab("audit")}
             className={`flex flex-col items-center justify-center gap-1 text-[11px] font-bold ${
               tab === "audit" ? "text-[#006EFF]" : "text-[#64748B]"
             }`}
           >
             <ClockCounterClockwise weight={tab === "audit" ? "fill" : "duotone"} className="w-5 h-5" />
-            Audit Log
+            Audit
           </button>
         </div>
       </nav>
