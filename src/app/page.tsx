@@ -289,6 +289,61 @@ const COPY: Record<
     riskMsg:
       "Ịdọ Aka Ná Ntị: Adebayo nwere ndekọ Penicillin. Jụọ dọkịta ma ọ bụ onye na-ere ọgwụ.",
   },
+  ha: {
+    heroLine1: "Lafiyarka.",
+    heroLine2: "A Wuri Ɗaya.",
+    heroBody:
+      "Kuna iya tura kuɗi cikin daƙiƙa kaɗan, amma a lokacin gaggawa ta rashin lafiya, likitoci kan rasa sanin rukunin jini, genotype, ko magungunan da ke cutar da mutum da sauri. HealthPad na tattara katin lafiyarka a wuri ɗaya amintacce.",
+    primaryCta: "Yi katin lafiyarka",
+    secondaryCta: "Shafin ma'aikatan lafiya",
+    stat1Val: "< 3s",
+    stat1Lbl: "Duba gaggawa",
+    stat2Val: "2-Tier",
+    stat2Lbl: "Kariyar PIN",
+    stat3Val: "100%",
+    stat3Lbl: "Naka ne kai kaɗai",
+    tier1Btn: "Mataki 1: Gaggawa",
+    tier2Btn: "Mataki 2: Cikakken Tarihin Lafiya",
+    passportLabel: "Katin Lafiya na Zamani",
+    sampleNote: "Misali · QR Mai Aiki",
+    emergencyAlertTitle: "Gargaɗin Gaggawa:",
+    emergencyAlertBody:
+      "Maganin Penicillin ba ya yi masa daɗi kwata-kwata. Wanda za a kira: +234 803 000 0000. Cikakken bayani a rufe yake sai da PIN.",
+    historyTitle: "Tarihin Lafiya da Aka Tabbatar",
+    historyBadge: "An Buɗe PIN",
+    historyBody:
+      "• An yi maganin zazzabin cizon sauro (Oct 2026) — FUOYE Health Centre\n• BP na ƙarshe: 118/76 mmHg · Babu wani magani a yanzu",
+    scanLogNote: "A duk lokacin da aka duba katinka, za ka sami sanarwa nan take.",
+    mvpEyebrow: "Sabbin Kayan Kulawa na MVP",
+    mvpTitle: "Kayan lafiya na yau da kullum a cikin katin lafiyarka.",
+    f1Title: "Yi Bayani Kafin Ganawa Da Likita",
+    f1Desc:
+      "Faɗi yadda jikinka yake a sauƙaƙe kafin zuwanka domin likita ya sami taƙaitaccen bayani da wuri.",
+    f2Title: "Duba Magani & Rashin Jituwar Jiki",
+    f2Desc:
+      "Duba magani tare da bayanin rashin jituwar jiki kafin amfani da shi.",
+    f3Title: "Fassarar Sakamakon Gwaji Cikin Sauƙi",
+    f3Desc:
+      "Maida sakamakon gwaji da tsoffin bayanai zuwa bayani mai sauƙi da fahimta.",
+    f4Title: "Kula Da Iyali & Sanarwa Nan Take",
+    f4Desc:
+      "Kula da iyali tare da samun sanarwa nan take idan an duba katinka.",
+    svg1Title: "Jagorar Kulawa & Sanarwar Duba",
+    svg1Desc:
+      "Shirya bayanin alamomi da wuri kuma karɓi sanarwa idan an duba katinka.",
+    svg2Title: "Katin Lafiya & Kariya A Shirye",
+    svg2Desc:
+      "Ajiye rukunin jini, genotype, da ingantattun bayanai a ko'ina.",
+    checkerTitle: "Gwada Duba Lafiyar Magani Cikin Sauri",
+    checkerSub:
+      "Duba misalan magunguna da bayanin Penicillin na Adebayo:",
+    safeLabel: "Paracetamol 500mg",
+    riskLabel: "Amoxicillin (Penicillin)",
+    safeMsg:
+      "Babu matsalar rashin jituwa ga Adebayo (O+, AS). A bi ƙa'idar shan magani daidai.",
+    riskMsg:
+      "Gargaɗin Rashin Jituwa: Adebayo na da bayanin Penicillin. A tambayi likita ko mai magani.",
+  },
 };
 
 export default function LandingPage() {
