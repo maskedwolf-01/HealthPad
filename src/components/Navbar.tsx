@@ -73,7 +73,7 @@ export default function Navbar() {
 
   return (
     <header className="sticky top-0 z-50 bg-white/95 backdrop-blur-md border-b border-[#E7E7E7]">
-      <div className="max-w-7xl mx-auto px-4 sm:px-8 lg:px-12 h-16 sm:h-20 flex items-center justify-between gap-3">
+      <div className="w-full max-w-[1440px] mx-auto px-4 sm:px-8 lg:px-12 xl:px-16 h-16 sm:h-20 flex items-center justify-between gap-4">
         <Link href="/" className="flex items-center shrink-0">
           <img
             src="/images/logo-blue.png"
@@ -98,7 +98,7 @@ export default function Navbar() {
             </Link>
           ))}
 
-          {/* Language Selector */}
+          {/* Language Selector in Navbar */}
           <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#F8FAFC] border border-[#CBD5E1] text-xs font-semibold text-[#0A1628] cursor-pointer hover:border-[#006EFF] transition-colors">
             <Globe className="w-3.5 h-3.5 text-[#006EFF]" />
             <span className="sr-only">{labels.languageLabel}</span>
