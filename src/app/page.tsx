@@ -541,37 +541,51 @@ export default function LandingPage() {
       desc: t.f1Desc,
       image: "/images/doctor-consultation.jpg",
       icon: <Stethoscope weight="duotone" className="w-5 h-5 text-[#006EFF]" />,
-      iconAnim: "",
+      iconAnim: "animate-pulse",
     },
     {
       title: t.f2Title,
       desc: t.f2Desc,
       image: "/images/pharmacy-check.jpg",
       icon: <Pill weight="duotone" className="w-5 h-5 text-[#006EFF]" />,
-      iconAnim: "",
+      iconAnim: "animate-bounce",
     },
     {
       title: t.f3Title,
       desc: t.f3Desc,
       image: "/images/lab-test.jpg",
       icon: <FileText weight="duotone" className="w-5 h-5 text-[#006EFF]" />,
-      iconAnim: "",
+      iconAnim: "animate-pulse",
     },
     {
       title: t.f4Title,
       desc: t.f4Desc,
       image: "/images/family-care.jpg",
       icon: <UsersThree weight="duotone" className="w-5 h-5 text-[#006EFF]" />,
-      iconAnim: "animate-pulse",
+      iconAnim: "animate-bounce",
     },
   ];
 
   return (
     <div className="min-h-screen w-full overflow-x-hidden bg-white text-[#0A1628]">
+      <style jsx global>{`
+        @keyframes hpFloat {
+          0%, 100% {
+            transform: translateY(0px);
+          }
+          50% {
+            transform: translateY(-6px);
+          }
+        }
+        .hp-svg-float {
+          animation: hpFloat 3.6s ease-in-out infinite;
+        }
+      `}</style>
+
       <Navbar />
 
       {/* HERO SECTION */}
-      <section className="w-full max-w-[1440px] mx-auto px-4 sm:px-8 lg:px-12 xl:px-16 pt-8 pb-14 sm:pt-14 sm:pb-24">
+      <section className="w-full max-w-[1536px] mx-auto px-4 sm:px-8 lg:px-12 xl:px-16 pt-8 pb-14 sm:pt-14 sm:pb-24">
         <div className="grid lg:grid-cols-12 gap-10 lg:gap-12 items-center">
           {/* Left Copy */}
           <div className="lg:col-span-6 space-y-5 sm:space-y-6">
@@ -599,7 +613,7 @@ export default function LandingPage() {
                 href="/provider/scan"
                 className="inline-flex items-center justify-center gap-2 px-6 py-3.5 sm:px-7 sm:py-4 rounded-full bg-[#F8FAFC] border border-[#CBD5E1] text-[#0A1628] text-sm font-bold hover:border-[#0A1628] transition-colors"
               >
-                <QrCode weight="duotone" className="w-5 h-5 text-[#006EFF]" />
+                <QrCode weight="duotone" className="w-5 h-5 text-[#006EFF] animate-pulse" />
                 {t.secondaryCta}
               </Link>
             </div>
@@ -724,9 +738,9 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* STORY SECTION */}
+      {/* STORY SECTION — Full-scale image with text cleanly beneath */}
       <section className="w-full bg-[#061124] text-white py-16 sm:py-24">
-        <div className="w-full max-w-[1440px] mx-auto px-4 sm:px-8 lg:px-12 xl:px-16 grid lg:grid-cols-12 gap-10 items-center">
+        <div className="w-full max-w-[1536px] mx-auto px-4 sm:px-8 lg:px-12 xl:px-16 grid lg:grid-cols-12 gap-10 items-center">
           <div className="lg:col-span-6 space-y-5">
             <p className="text-xs font-bold uppercase tracking-widest text-[#60A5FA]">
               {t.storyEyebrow}
@@ -748,16 +762,17 @@ export default function LandingPage() {
           </div>
 
           <div className="lg:col-span-6">
-            <div className="rounded-3xl bg-white/5 border border-white/10 overflow-hidden">
-              <div className="h-56 sm:h-64 w-full overflow-hidden bg-white/10">
-                <img
-                  src="/images/emergency-room.jpg"
-                  alt="Emergency care team responding quickly"
-                  className="w-full h-full object-cover object-top"
+            <div className="rounded-3xl bg-white/5 border border-white/10 overflow-hidden flex flex-col">
+              <img
+                src="/images/emergency-room.jpg"
+                alt="Emergency care team responding quickly"
+                className="w-full h-auto object-contain block"
+              />
+              <div className="p-5 flex items-center gap-3 text-xs sm:text-sm text-white/90 border-t border-white/10">
+                <FirstAidKit
+                  weight="duotone"
+                  className="w-6 h-6 text-[#60A5FA] shrink-0 animate-pulse"
                 />
-              </div>
-              <div className="p-5 flex items-center gap-3 text-xs sm:text-sm text-white/90">
-                <FirstAidKit weight="duotone" className="w-6 h-6 text-[#60A5FA] shrink-0" />
                 <span>{t.storyCardNote}</span>
               </div>
             </div>
@@ -765,24 +780,41 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* MOBILITY / BEYOND ONE CLINIC SECTION */}
-      <section className="w-full max-w-[1440px] mx-auto px-4 sm:px-8 lg:px-12 xl:px-16 py-16 sm:py-24">
+      {/* MOBILITY / BEYOND ONE CLINIC SECTION — Full-scale image + animated SVG card */}
+      <section className="w-full max-w-[1536px] mx-auto px-4 sm:px-8 lg:px-12 xl:px-16 py-16 sm:py-24">
         <div className="grid lg:grid-cols-12 gap-10 items-center">
-          <div className="lg:col-span-6 order-2 lg:order-1">
-            <div className="rounded-3xl border border-[#E2E8F0] bg-[#F8FAFC] overflow-hidden">
-              <div className="h-56 sm:h-64 w-full overflow-hidden bg-[#E2E8F0]">
-                <img
-                  src="/images/paper-folders.jpg"
-                  alt="Moving from scattered paper folders to connected care"
-                  className="w-full h-full object-cover object-center"
-                />
-              </div>
-              <div className="p-5 flex items-center gap-3 text-xs sm:text-sm text-[#334155]">
+          <div className="lg:col-span-6 order-2 lg:order-1 space-y-6">
+            <div className="rounded-3xl border border-[#E2E8F0] bg-[#F8FAFC] overflow-hidden flex flex-col">
+              <img
+                src="/images/paper-folders.jpg"
+                alt="Moving from scattered paper folders to connected care"
+                className="w-full h-auto object-contain block"
+              />
+              <div className="p-5 flex items-center gap-3 text-xs sm:text-sm text-[#334155] border-t border-[#E2E8F0]">
                 <GlobeHemisphereWest
                   weight="duotone"
                   className="w-6 h-6 text-[#006EFF] shrink-0"
                 />
                 <span>{t.africaP2}</span>
+              </div>
+            </div>
+
+            {/* Animated SVG Illustration Block */}
+            <div className="rounded-3xl border border-[#E2E8F0] bg-[#EFF6FF]/60 p-5 flex flex-col sm:flex-row items-center gap-5">
+              <div className="w-full sm:w-44 h-36 shrink-0 flex items-center justify-center rounded-2xl bg-white p-3 border border-[#DBEAFE] hp-svg-float">
+                <object
+                  type="image/svg+xml"
+                  data="/images/offline-card.svg"
+                  className="w-full h-full pointer-events-none"
+                  aria-label="Offline and connected passport illustration"
+                />
+              </div>
+              <div className="space-y-1 text-center sm:text-left">
+                <p className="text-xs font-bold uppercase tracking-wider text-[#006EFF]">
+                  {t.passportLabel}
+                </p>
+                <p className="text-sm font-bold text-[#0A1628]">{t.sampleNote}</p>
+                <p className="text-xs text-[#475569] leading-relaxed">{t.scanLogNote}</p>
               </div>
             </div>
           </div>
@@ -799,8 +831,8 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* 4 FEATURE CARDS SECTION (Clean Top Image Frame, Zero Text Overlap) */}
-      <section className="w-full max-w-[1440px] mx-auto px-4 sm:px-8 lg:px-12 xl:px-16 py-12 sm:py-20 space-y-10">
+      {/* 4 FEATURE CARDS SECTION — Full uncropped images above text */}
+      <section className="w-full max-w-[1536px] mx-auto px-4 sm:px-8 lg:px-12 xl:px-16 py-12 sm:py-20 space-y-10">
         <div className="max-w-2xl space-y-3">
           <p className="text-xs font-bold uppercase tracking-widest text-[#006EFF]">
             {t.featuresEyebrow}
@@ -813,20 +845,20 @@ export default function LandingPage() {
           </p>
         </div>
 
-        <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-6">
+        <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-6 items-start">
           {featureCards.map((card) => (
             <div
               key={card.title}
               className="group rounded-2xl border border-[#E2E8F0] bg-white overflow-hidden flex flex-col shadow-sm hover:border-[#006EFF]/50 transition-colors"
             >
-              <div className="h-48 w-full overflow-hidden bg-[#F1F5F9] shrink-0">
+              <div className="w-full bg-[#F8FAFC] border-b border-[#E2E8F0]">
                 <img
                   src={card.image}
                   alt={card.title}
-                  className="w-full h-full object-cover object-top transition-transform duration-300 group-hover:scale-105"
+                  className="w-full h-auto object-contain block transition-transform duration-300 group-hover:scale-[1.02]"
                 />
               </div>
-              <div className="p-5 flex-1 flex flex-col gap-2.5">
+              <div className="p-5 flex flex-col gap-2.5">
                 <div
                   className={`w-10 h-10 rounded-xl bg-[#EFF6FF] flex items-center justify-center ${card.iconAnim}`}
                 >
@@ -895,7 +927,7 @@ export default function LandingPage() {
       </section>
 
       {/* TWO SIDES SECTION */}
-      <section className="w-full max-w-[1440px] mx-auto px-4 sm:px-8 lg:px-12 xl:px-16 py-12 sm:py-20 space-y-8">
+      <section className="w-full max-w-[1536px] mx-auto px-4 sm:px-8 lg:px-12 xl:px-16 py-12 sm:py-20 space-y-8">
         <div className="space-y-2">
           <p className="text-xs font-bold uppercase tracking-widest text-[#006EFF]">
             {t.sidesEyebrow}
@@ -943,7 +975,7 @@ export default function LandingPage() {
       </section>
 
       {/* PRIVACY / 2-TIER SECTION */}
-      <section className="w-full max-w-[1440px] mx-auto px-4 sm:px-8 lg:px-12 xl:px-16 py-12 sm:py-20">
+      <section className="w-full max-w-[1536px] mx-auto px-4 sm:px-8 lg:px-12 xl:px-16 py-12 sm:py-20">
         <div className="rounded-3xl border border-[#E2E8F0] bg-white p-6 sm:p-10 grid lg:grid-cols-12 gap-8 items-center">
           <div className="lg:col-span-6 space-y-4">
             <p className="text-xs font-bold uppercase tracking-widest text-[#006EFF]">
@@ -983,7 +1015,7 @@ export default function LandingPage() {
       </section>
 
       {/* BOTTOM CTA */}
-      <section className="w-full max-w-[1440px] mx-auto px-4 sm:px-8 lg:px-12 xl:px-16 pb-16 sm:pb-24">
+      <section className="w-full max-w-[1536px] mx-auto px-4 sm:px-8 lg:px-12 xl:px-16 pb-16 sm:pb-24">
         <div className="rounded-3xl bg-[#006EFF] text-white p-8 sm:p-12 flex flex-col md:flex-row md:items-center md:justify-between gap-6">
           <div className="space-y-2 max-w-xl">
             <h2 className="text-2xl sm:text-4xl font-bold tracking-tight">{t.ctaTitle}</h2>
