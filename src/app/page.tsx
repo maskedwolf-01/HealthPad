@@ -6,19 +6,17 @@ import { QRCodeSVG } from "qrcode.react";
 import {
   ShieldCheck,
   LockKey,
-  FirstAidKit,
   QrCode,
   ArrowRight,
   WarningOctagon,
   Hospital,
   UserCircle,
-  ClockCountdown,
-  GlobeHemisphereWest,
   Pill,
   FileText,
   UsersThree,
   Stethoscope,
   CheckCircle,
+  Sparkle,
 } from "@phosphor-icons/react";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
@@ -58,6 +56,15 @@ const COPY: Record<
     africaTitle: string;
     africaP1: string;
     africaP2: string;
+    svgSectionEyebrow: string;
+    svgSectionTitle: string;
+    svgSectionSubtitle: string;
+    svg1Title: string;
+    svg1Desc: string;
+    svg2Title: string;
+    svg2Desc: string;
+    svg3Title: string;
+    svg3Desc: string;
     featuresEyebrow: string;
     featuresTitle: string;
     featuresSubtitle: string;
@@ -135,6 +142,16 @@ const COPY: Record<
       "Health records shouldn't stay stuck inside a single hospital or notebook when you move, visit family, or see a specialist in another city.",
     africaP2:
       "With HealthPad, you carry your health summary with you, and clinics or chemists can open what they need in a regular web browser without buying expensive machines.",
+    svgSectionEyebrow: "Interactive Health Visuals",
+    svgSectionTitle: "See how HealthPad works across everyday care.",
+    svgSectionSubtitle:
+      "Full-scale animated illustrations showing record organization, connected care across clinics, and rapid emergency triage.",
+    svg1Title: "Records in One Place",
+    svg1Desc: "History, prescriptions, and lab notes kept together in one secure health passport.",
+    svg2Title: "Connected Across Clinics",
+    svg2Desc: "Carry your summary between hospitals, pharmacies, and cities without starting over.",
+    svg3Title: "Rapid Emergency Triage",
+    svg3Desc: "Urgent vitals and allergies surface immediately while private records stay PIN-locked.",
     featuresEyebrow: "Everything HealthPad Can Do For You",
     featuresTitle: "Everyday care tools made warm, clear, and easy to use.",
     featuresSubtitle:
@@ -221,6 +238,16 @@ const COPY: Record<
       "When you travel, visit family, or go another clinic, your health story suppose follow you cleanly without stress.",
     africaP2:
       "HealthPad dey for your hand, and hospital or chemist fit open am for normal browser without big machine.",
+    svgSectionEyebrow: "Health Visuals For Action",
+    svgSectionTitle: "See how HealthPad dey work for everyday care.",
+    svgSectionSubtitle:
+      "Full animated drawings wey show how record dey stay together, move across clinics, and show emergency info sharp-sharp.",
+    svg1Title: "Records For One Place",
+    svg1Desc: "History, drug list, and test paper dey together inside one safe health card.",
+    svg2Title: "Move Across Clinics",
+    svg2Desc: "Carry your health summary go anywhere without starting from scratch every time.",
+    svg3Title: "Sharp Emergency Check",
+    svg3Desc: "Important emergency info show quick while private gist stay locked with PIN.",
     featuresEyebrow: "Wetin HealthPad Fit Do For You",
     featuresTitle: "Simple health tools wey everybody fit understand.",
     featuresSubtitle:
@@ -307,6 +334,16 @@ const COPY: Record<
       "Bí o bá rìnrìn-àjò, ṣèbẹ̀wò sí ìdílé, tàbí lọ sí ilé-ìwòsàn míì, ìwé ìlera rẹ yẹ kí ó rọrùn láti lò.",
     africaP2:
       "HealthPad wà pẹ̀lú rẹ, àwọn oníṣègùn àti alágbàṣe oògùn sì lè lò ó lórí ẹ̀rọ ayélujára láìní ẹ̀rọ ńlá.",
+    svgSectionEyebrow: "Àwòrán Ìlera Oní-nọ́ńbà",
+    svgSectionTitle: "Wo bí HealthPad ṣe ń ṣiṣẹ́ nínú ìtọ́jú ojoojúmọ́.",
+    svgSectionSubtitle:
+      "Àwòrán SVG tí ó ń rìn lọ́wọ́ ara rẹ̀ láti fi ìṣètò àkọsílẹ̀, ìbáṣepọ̀ ilé-ìwòsàn, àti pàjáwìrì hàn.",
+    svg1Title: "Àkọsílẹ̀ Ní Ibì Kan",
+    svg1Desc: "Ìtàn ìlera, oògùn, àti èsì ìdánwò wà ní ibi kan tí ó ní ààbò.",
+    svg2Title: "Ìbáṣepọ̀ Káàkiri Ilé-Ìwòsàn",
+    svg2Desc: "Gbé àkọsílẹ̀ rẹ lọ sí ibikíbi láìní bẹ̀rẹ̀ láti ìbẹ̀rẹ̀.",
+    svg3Title: "Ìrànlọ́wọ́ Pàjáwìrì Kíákíá",
+    svg3Desc: "Àlàyé pàjáwìrì ń yọ kíákíá nígbà tí ìtàn ìkọ̀kọ̀ wà lábẹ́ PIN.",
     featuresEyebrow: "Ohun Tí HealthPad Lè Ṣe Fún Ọ",
     featuresTitle: "Àwọn irinṣẹ́ ìlera ojoojúmọ́ tí ó rọrùn láti yé.",
     featuresSubtitle:
@@ -393,6 +430,16 @@ const COPY: Record<
       "Mgbe ị gara njem, leta ezinụlọ, ma ọ bụ gaa dọkịta ọzọ, akụkọ ahụike gị kwesịrị ịdị mfe iji.",
     africaP2:
       "HealthPad dị n'aka gị, ndị dọkịta na ndị na-ere ọgwụ nwekwara ike iji ya na braụza nkịtị na-achọghị nnukwu ngwaọrụ.",
+    svgSectionEyebrow: "Ihe Ngosipụta Ahụike",
+    svgSectionTitle: "Hụ ka HealthPad si arụ ọrụ na nlekọta kwa ụbọchị.",
+    svgSectionSubtitle:
+      "Eserese SVG zuru oke nwere mmegharị nke ha na-egosi nhazi ndekọ, njikọ ụlọ ọgwụ, na nyocha mberede.",
+    svg1Title: "Ndekọ N'otu Ebe",
+    svg1Desc: "Akụkọ ahụike, ọgwụ, na nsonaazụ ule dị n'otu paspọtụ nchekwa.",
+    svg2Title: "Njikọ N'ofe Ụlọ Ọgwụ",
+    svg2Desc: "Burụ nchịkọta ahụike gị gaa n'ebe ọ bụla na-amaliteghị ọhụrụ.",
+    svg3Title: "Nyocha Mberede Ngwa Ngwa",
+    svg3Desc: "Ozi mberede dị ngwa ngwa ebe ndekọ nzuzo na-anọ na PIN.",
     featuresEyebrow: "Ihe Niile HealthPad Nwere Ike Imeere Gị",
     featuresTitle: "Ngwa ahụike kwa ụbọchị dị mfe nghọta.",
     featuresSubtitle:
@@ -479,6 +526,16 @@ const COPY: Record<
       "Idan ka yi tafiya, ka ziyarci dangi, ko ka je wani asibiti, ya kamata bayanan lafiyarka su kasance cikin sauƙi.",
     africaP2:
       "HealthPad na hannunka, kuma likitoci ko masu sayar da magani na iya buɗe shi a burauza na yau da kullum ba tare da tsadar kayan aiki ba.",
+    svgSectionEyebrow: "Zane-Zanen Lafiya Masu Rai",
+    svgSectionTitle: "Ga yadda HealthPad ke aiki a kulawar yau da kullum.",
+    svgSectionSubtitle:
+      "Cikakkun zane-zanen SVG masu motsi da ke nuna tsarin bayanai, haɗin asibitoci, da gaggawa.",
+    svg1Title: "Bayanan Lafiya A Wuri Ɗaya",
+    svg1Desc: "Tarihi, magunguna, da gwaje-gwaje a cikin katin lafiya ɗaya amintacce.",
+    svg2Title: "Haɗin Kai Tsakanin Asibitoci",
+    svg2Desc: "Tafi da taƙaitaccen bayanin lafiyarka duk inda ka je ba tare da sake farawa ba.",
+    svg3Title: "Duba Gaggawa Cikin Sauri",
+    svg3Desc: "Bayanan gaggawa na bayyana nan take yayin da bayanan sirri ke rufe da PIN.",
     featuresEyebrow: "Abin Da HealthPad Zai Iya Yi Maka",
     featuresTitle: "Kayan aikin lafiya na yau da kullum cikin sauƙi da fahimta.",
     featuresSubtitle:
@@ -541,47 +598,47 @@ export default function LandingPage() {
       desc: t.f1Desc,
       image: "/images/doctor-consultation.jpg",
       icon: <Stethoscope weight="duotone" className="w-5 h-5 text-[#006EFF]" />,
-      iconAnim: "animate-pulse",
     },
     {
       title: t.f2Title,
       desc: t.f2Desc,
       image: "/images/pharmacy-check.jpg",
       icon: <Pill weight="duotone" className="w-5 h-5 text-[#006EFF]" />,
-      iconAnim: "animate-bounce",
     },
     {
       title: t.f3Title,
       desc: t.f3Desc,
       image: "/images/lab-test.jpg",
       icon: <FileText weight="duotone" className="w-5 h-5 text-[#006EFF]" />,
-      iconAnim: "animate-pulse",
     },
     {
       title: t.f4Title,
       desc: t.f4Desc,
       image: "/images/family-care.jpg",
       icon: <UsersThree weight="duotone" className="w-5 h-5 text-[#006EFF]" />,
-      iconAnim: "animate-bounce",
+    },
+  ];
+
+  const animatedSvgs = [
+    {
+      src: "/images/records-illustration.svg",
+      title: t.svg1Title,
+      desc: t.svg1Desc,
+    },
+    {
+      src: "/images/connected-care.svg",
+      title: t.svg2Title,
+      desc: t.svg2Desc,
+    },
+    {
+      src: "/images/emergency-triage.svg",
+      title: t.svg3Title,
+      desc: t.svg3Desc,
     },
   ];
 
   return (
     <div className="min-h-screen w-full overflow-x-hidden bg-white text-[#0A1628]">
-      <style jsx global>{`
-        @keyframes hpFloat {
-          0%, 100% {
-            transform: translateY(0px);
-          }
-          50% {
-            transform: translateY(-6px);
-          }
-        }
-        .hp-svg-float {
-          animation: hpFloat 3.6s ease-in-out infinite;
-        }
-      `}</style>
-
       <Navbar />
 
       {/* HERO SECTION */}
@@ -613,7 +670,7 @@ export default function LandingPage() {
                 href="/provider/scan"
                 className="inline-flex items-center justify-center gap-2 px-6 py-3.5 sm:px-7 sm:py-4 rounded-full bg-[#F8FAFC] border border-[#CBD5E1] text-[#0A1628] text-sm font-bold hover:border-[#0A1628] transition-colors"
               >
-                <QrCode weight="duotone" className="w-5 h-5 text-[#006EFF] animate-pulse" />
+                <QrCode weight="duotone" className="w-5 h-5 text-[#006EFF]" />
                 {t.secondaryCta}
               </Link>
             </div>
@@ -637,16 +694,23 @@ export default function LandingPage() {
 
           {/* Right Interactive Passport Card */}
           <div className="lg:col-span-6">
-            <div className="rounded-[28px] bg-[#061124] p-5 sm:p-7 shadow-2xl border border-white/10">
-              <div className="flex items-center justify-between gap-2 mb-4">
-                <div className="inline-flex rounded-full bg-white/10 p-1">
+            <div className="rounded-3xl border border-[#E2E8F0] bg-[#F8FAFC] p-5 sm:p-7 shadow-sm">
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-[#E2E8F0]">
+                <div>
+                  <span className="text-xs font-bold uppercase tracking-wider text-[#006EFF]">
+                    {t.passportLabel}
+                  </span>
+                  <p className="text-xs text-[#64748B] mt-0.5">{t.sampleNote}</p>
+                </div>
+
+                <div className="inline-flex rounded-full bg-white p-1 border border-[#E2E8F0]">
                   <button
                     type="button"
                     onClick={() => setPreviewMode("emergency")}
-                    className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-colors ${
+                    className={`px-3 py-1.5 rounded-full text-xs font-bold transition-colors ${
                       previewMode === "emergency"
                         ? "bg-[#006EFF] text-white"
-                        : "text-white/75 hover:text-white"
+                        : "text-[#475569] hover:text-[#0A1628]"
                     }`}
                   >
                     {t.tier1Btn}
@@ -654,83 +718,59 @@ export default function LandingPage() {
                   <button
                     type="button"
                     onClick={() => setPreviewMode("full")}
-                    className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-colors ${
+                    className={`px-3 py-1.5 rounded-full text-xs font-bold transition-colors ${
                       previewMode === "full"
                         ? "bg-[#006EFF] text-white"
-                        : "text-white/75 hover:text-white"
+                        : "text-[#475569] hover:text-[#0A1628]"
                     }`}
                   >
                     {t.tier2Btn}
                   </button>
                 </div>
-                <span className="text-[11px] text-white/60 hidden sm:inline">{t.sampleNote}</span>
               </div>
 
-              <div className="rounded-2xl bg-white text-[#0A1628] p-5 sm:p-6 space-y-4">
-                <div className="flex items-start justify-between gap-4">
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <span className="text-base font-extrabold text-[#006EFF]">Health Pad</span>
-                      <span className="text-[10px] font-bold uppercase tracking-wider text-[#64748B]">
-                        {t.passportLabel}
-                      </span>
-                    </div>
-                    <h2 className="text-lg sm:text-xl font-bold mt-1">Adebayo Ogunleye</h2>
-                    <p className="text-xs text-[#006EFF] font-semibold">HP · 8492 2026</p>
-                    <p className="text-[11px] text-[#64748B]">DOB: 14 Aug 2001 · Lagos, NG</p>
-                  </div>
-                  <div className="p-2 rounded-xl border border-[#E2E8F0] bg-white shrink-0">
-                    <QRCodeSVG
-                      value="https://healthpad-omega.vercel.app/p/HP-8492-2026"
-                      size={72}
-                      level="M"
-                    />
-                  </div>
+              <div className="mt-5 grid sm:grid-cols-12 gap-5 items-center">
+                <div className="sm:col-span-4 flex flex-col items-center justify-center rounded-2xl bg-white p-4 border border-[#E2E8F0]">
+                  <QRCodeSVG
+                    value="https://healthpad-omega.vercel.app/provider/scan?demo=adebayo"
+                    size={128}
+                    fgColor="#0A1628"
+                    bgColor="#FFFFFF"
+                  />
+                  <p className="mt-2.5 text-xs font-bold text-[#0A1628]">Adebayo K. · HP-204</p>
+                  <p className="text-[11px] text-[#64748B]">Blood: O+ · Genotype: AS</p>
                 </div>
 
-                <div className="grid grid-cols-3 gap-2.5 text-left">
-                  <div className="rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] p-3">
-                    <p className="text-[10px] text-[#64748B]">Blood / Geno</p>
-                    <p className="text-sm font-bold text-[#0A1628] mt-0.5">O+ · AS</p>
-                  </div>
-                  <div className="rounded-xl bg-[#FEF2F2] border border-[#FECACA] p-3">
-                    <p className="text-[10px] text-[#DC2626]">Allergy</p>
-                    <p className="text-sm font-bold text-[#DC2626] mt-0.5">Penicillin</p>
-                  </div>
-                  <div className="rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] p-3">
-                    <p className="text-[10px] text-[#64748B]">Records</p>
-                    <p className="text-sm font-bold text-[#0A1628] mt-0.5">12 verified</p>
-                  </div>
-                </div>
-
-                {previewMode === "emergency" ? (
-                  <div className="rounded-xl bg-[#FEF2F2] border border-[#FECACA] p-3.5 flex items-start gap-2.5">
-                    <WarningOctagon
-                      weight="fill"
-                      className="w-5 h-5 text-[#DC2626] shrink-0 mt-0.5 animate-pulse"
-                    />
-                    <p className="text-xs text-[#7F1D1D] leading-relaxed">
-                      <strong className="font-bold">{t.emergencyAlertTitle}</strong>{" "}
-                      {t.emergencyAlertBody}
-                    </p>
-                  </div>
-                ) : (
-                  <div className="rounded-xl bg-[#EFF6FF] border border-[#BFDBFE] p-3.5 space-y-1.5">
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-bold text-[#0A1628]">{t.historyTitle}</span>
-                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#006EFF] text-white">
-                        {t.historyBadge}
-                      </span>
+                <div className="sm:col-span-8 space-y-3">
+                  {previewMode === "emergency" ? (
+                    <div className="rounded-2xl bg-red-50 border border-red-200 p-4 space-y-1.5">
+                      <div className="flex items-center gap-2 text-red-700 font-bold text-sm">
+                        <WarningOctagon weight="fill" className="w-4 h-4 shrink-0" />
+                        <span>{t.emergencyAlertTitle}</span>
+                      </div>
+                      <p className="text-xs sm:text-sm text-red-900/90 leading-relaxed">
+                        {t.emergencyAlertBody}
+                      </p>
                     </div>
-                    <p className="text-xs text-[#334155] whitespace-pre-line leading-relaxed">
-                      {t.historyBody}
-                    </p>
-                  </div>
-                )}
+                  ) : (
+                    <div className="rounded-2xl bg-white border border-[#E2E8F0] p-4 space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-sm font-bold text-[#0A1628]">{t.historyTitle}</span>
+                        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700">
+                          <CheckCircle weight="fill" className="w-3.5 h-3.5" />
+                          {t.historyBadge}
+                        </span>
+                      </div>
+                      <p className="text-xs sm:text-sm text-[#475569] whitespace-pre-line leading-relaxed">
+                        {t.historyBody}
+                      </p>
+                    </div>
+                  )}
 
-                <div className="pt-1 flex items-center gap-2 text-xs text-[#475569]">
-                  <ShieldCheck weight="fill" className="w-4 h-4 text-[#006EFF] shrink-0" />
-                  <span>{t.scanLogNote}</span>
+                  <p className="text-xs text-[#64748B] flex items-center gap-1.5">
+                    <ShieldCheck weight="duotone" className="w-4 h-4 text-[#006EFF] shrink-0" />
+                    <span>{t.scanLogNote}</span>
+                  </p>
                 </div>
               </div>
             </div>
@@ -738,106 +778,55 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* STORY SECTION — Full-scale image with text cleanly beneath */}
-      <section className="w-full bg-[#061124] text-white py-16 sm:py-24">
-        <div className="w-full max-w-[1536px] mx-auto px-4 sm:px-8 lg:px-12 xl:px-16 grid lg:grid-cols-12 gap-10 items-center">
-          <div className="lg:col-span-6 space-y-5">
-            <p className="text-xs font-bold uppercase tracking-widest text-[#60A5FA]">
-              {t.storyEyebrow}
-            </p>
-            <h2 className="text-3xl sm:text-4xl font-bold tracking-tight leading-tight">
-              {t.storyTitle}
+      {/* DEDICATED ANIMATED SVG SECTION */}
+      <section className="w-full bg-[#F8FAFC] border-y border-[#E2E8F0] py-14 sm:py-20">
+        <div className="w-full max-w-[1536px] mx-auto px-4 sm:px-8 lg:px-12 xl:px-16">
+          <div className="max-w-2xl space-y-2">
+            <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#006EFF]">
+              <Sparkle weight="fill" className="w-3.5 h-3.5" />
+              {t.svgSectionEyebrow}
+            </span>
+            <h2 className="text-2xl sm:text-4xl font-bold tracking-[-0.03em] text-[#0A1628]">
+              {t.svgSectionTitle}
             </h2>
-            <p className="text-sm sm:text-base text-white/80 leading-relaxed">{t.storyP1}</p>
-            <p className="text-sm sm:text-base text-white/80 leading-relaxed">{t.storyP2}</p>
-            <div className="pt-2">
-              <Link
-                href="/about"
-                className="inline-flex items-center gap-2 text-sm font-bold text-[#60A5FA] hover:text-white transition-colors"
+            <p className="text-sm sm:text-base text-[#475569] leading-relaxed">
+              {t.svgSectionSubtitle}
+            </p>
+          </div>
+
+          <div className="mt-8 grid grid-cols-1 md:grid-cols-3 gap-6">
+            {animatedSvgs.map((item) => (
+              <div
+                key={item.src}
+                className="flex flex-col rounded-2xl border border-[#E2E8F0] bg-white p-5 shadow-sm"
               >
-                {t.storyLink}
-                <ArrowRight weight="bold" className="w-4 h-4" />
-              </Link>
-            </div>
-          </div>
-
-          <div className="lg:col-span-6">
-            <div className="rounded-3xl bg-white/5 border border-white/10 overflow-hidden flex flex-col">
-              <img
-                src="/images/emergency-room.jpg"
-                alt="Emergency care team responding quickly"
-                className="w-full h-auto object-contain block"
-              />
-              <div className="p-5 flex items-center gap-3 text-xs sm:text-sm text-white/90 border-t border-white/10">
-                <FirstAidKit
-                  weight="duotone"
-                  className="w-6 h-6 text-[#60A5FA] shrink-0 animate-pulse"
-                />
-                <span>{t.storyCardNote}</span>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* MOBILITY / BEYOND ONE CLINIC SECTION — Full-scale image + animated SVG card */}
-      <section className="w-full max-w-[1536px] mx-auto px-4 sm:px-8 lg:px-12 xl:px-16 py-16 sm:py-24">
-        <div className="grid lg:grid-cols-12 gap-10 items-center">
-          <div className="lg:col-span-6 order-2 lg:order-1 space-y-6">
-            <div className="rounded-3xl border border-[#E2E8F0] bg-[#F8FAFC] overflow-hidden flex flex-col">
-              <img
-                src="/images/paper-folders.jpg"
-                alt="Moving from scattered paper folders to connected care"
-                className="w-full h-auto object-contain block"
-              />
-              <div className="p-5 flex items-center gap-3 text-xs sm:text-sm text-[#334155] border-t border-[#E2E8F0]">
-                <GlobeHemisphereWest
-                  weight="duotone"
-                  className="w-6 h-6 text-[#006EFF] shrink-0"
-                />
-                <span>{t.africaP2}</span>
-              </div>
-            </div>
-
-            {/* Animated SVG Illustration Block */}
-            <div className="rounded-3xl border border-[#E2E8F0] bg-[#EFF6FF]/60 p-5 flex flex-col sm:flex-row items-center gap-5">
-              <div className="w-full sm:w-44 h-36 shrink-0 flex items-center justify-center rounded-2xl bg-white p-3 border border-[#DBEAFE] hp-svg-float">
-                <object
-                  type="image/svg+xml"
-                  data="/images/offline-card.svg"
-                  className="w-full h-full pointer-events-none"
-                  aria-label="Offline and connected passport illustration"
-                />
-              </div>
-              <div className="space-y-1 text-center sm:text-left">
-                <p className="text-xs font-bold uppercase tracking-wider text-[#006EFF]">
-                  {t.passportLabel}
+                <div className="h-56 sm:h-64 w-full rounded-2xl bg-[#F8FAFC] border border-[#E2E8F0] p-4 flex items-center justify-center overflow-hidden">
+                  <object
+                    type="image/svg+xml"
+                    data={item.src}
+                    aria-label={item.title}
+                    className="h-full w-full max-w-full object-contain pointer-events-none"
+                  />
+                </div>
+                <h3 className="mt-4 text-base sm:text-lg font-bold text-[#0A1628]">
+                  {item.title}
+                </h3>
+                <p className="mt-1.5 text-xs sm:text-sm text-[#475569] leading-relaxed">
+                  {item.desc}
                 </p>
-                <p className="text-sm font-bold text-[#0A1628]">{t.sampleNote}</p>
-                <p className="text-xs text-[#475569] leading-relaxed">{t.scanLogNote}</p>
               </div>
-            </div>
-          </div>
-
-          <div className="lg:col-span-6 order-1 lg:order-2 space-y-5">
-            <p className="text-xs font-bold uppercase tracking-widest text-[#006EFF]">
-              {t.africaEyebrow}
-            </p>
-            <h2 className="text-3xl sm:text-4xl font-bold tracking-tight leading-tight text-[#0A1628]">
-              {t.africaTitle}
-            </h2>
-            <p className="text-sm sm:text-base text-[#475569] leading-relaxed">{t.africaP1}</p>
+            ))}
           </div>
         </div>
       </section>
 
-      {/* 4 FEATURE CARDS SECTION — Full uncropped images above text */}
-      <section className="w-full max-w-[1536px] mx-auto px-4 sm:px-8 lg:px-12 xl:px-16 py-12 sm:py-20 space-y-10">
-        <div className="max-w-2xl space-y-3">
-          <p className="text-xs font-bold uppercase tracking-widest text-[#006EFF]">
+      {/* 4-CARD FEATURE GRID */}
+      <section className="w-full max-w-[1536px] mx-auto px-4 sm:px-8 lg:px-12 xl:px-16 py-14 sm:py-24">
+        <div className="max-w-2xl space-y-2">
+          <span className="text-xs font-bold uppercase tracking-wider text-[#006EFF]">
             {t.featuresEyebrow}
-          </p>
-          <h2 className="text-3xl sm:text-4xl font-bold tracking-tight text-[#0A1628]">
+          </span>
+          <h2 className="text-2xl sm:text-4xl font-bold tracking-[-0.03em] text-[#0A1628]">
             {t.featuresTitle}
           </h2>
           <p className="text-sm sm:text-base text-[#475569] leading-relaxed">
@@ -845,47 +834,52 @@ export default function LandingPage() {
           </p>
         </div>
 
-        <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-6 items-start">
+        <div className="mt-8 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 items-stretch">
           {featureCards.map((card) => (
-            <div
+            <article
               key={card.title}
-              className="group rounded-2xl border border-[#E2E8F0] bg-white overflow-hidden flex flex-col shadow-sm hover:border-[#006EFF]/50 transition-colors"
+              className="flex flex-col rounded-2xl border border-[#E2E8F0] bg-white p-4 shadow-sm"
             >
-              <div className="w-full bg-[#F8FAFC] border-b border-[#E2E8F0]">
+              <div className="aspect-[4/3] w-full overflow-hidden rounded-xl bg-[#F1F5F9] shrink-0">
                 <img
                   src={card.image}
                   alt={card.title}
-                  className="w-full h-auto object-contain block transition-transform duration-300 group-hover:scale-[1.02]"
+                  className="h-full w-full object-cover object-center"
                 />
               </div>
-              <div className="p-5 flex flex-col gap-2.5">
-                <div
-                  className={`w-10 h-10 rounded-xl bg-[#EFF6FF] flex items-center justify-center ${card.iconAnim}`}
-                >
+
+              <div className="mt-4 flex items-center gap-2">
+                <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#EFF6FF] shrink-0">
                   {card.icon}
-                </div>
-                <h3 className="text-base font-bold text-[#0A1628]">{card.title}</h3>
-                <p className="text-xs sm:text-sm text-[#475569] leading-relaxed">{card.desc}</p>
+                </span>
+                <h3 className="text-base font-bold text-[#0A1628] leading-snug">
+                  {card.title}
+                </h3>
               </div>
-            </div>
+
+              <p className="mt-2 text-sm text-[#475569] leading-relaxed flex-1">
+                {card.desc}
+              </p>
+            </article>
           ))}
         </div>
 
         {/* Interactive Medicine Safety Check */}
-        <div className="rounded-3xl border border-[#E2E8F0] bg-[#F8FAFC] p-6 sm:p-8 space-y-4">
+        <div className="mt-8 rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] p-5 sm:p-6">
           <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
             <div>
-              <h3 className="text-lg sm:text-xl font-bold text-[#0A1628]">{t.checkerTitle}</h3>
-              <p className="text-xs sm:text-sm text-[#475569] mt-1">{t.checkerSub}</p>
+              <h3 className="text-base sm:text-lg font-bold text-[#0A1628]">{t.checkerTitle}</h3>
+              <p className="text-xs sm:text-sm text-[#475569] mt-0.5">{t.checkerSub}</p>
             </div>
+
             <div className="flex flex-wrap gap-2.5">
               <button
                 type="button"
                 onClick={() => setSelectedDrug("safe")}
-                className={`px-4 py-2 rounded-full text-xs font-bold transition-colors ${
+                className={`px-4 py-2 rounded-full text-xs font-bold border transition-colors ${
                   selectedDrug === "safe"
-                    ? "bg-[#006EFF] text-white"
-                    : "bg-white text-[#0A1628] border border-[#CBD5E1] hover:border-[#006EFF]"
+                    ? "bg-[#006EFF] text-white border-[#006EFF]"
+                    : "bg-white text-[#0A1628] border-[#CBD5E1] hover:border-[#0A1628]"
                 }`}
               >
                 {t.checkSafeLabel}
@@ -893,10 +887,10 @@ export default function LandingPage() {
               <button
                 type="button"
                 onClick={() => setSelectedDrug("risk")}
-                className={`px-4 py-2 rounded-full text-xs font-bold transition-colors ${
+                className={`px-4 py-2 rounded-full text-xs font-bold border transition-colors ${
                   selectedDrug === "risk"
-                    ? "bg-[#DC2626] text-white"
-                    : "bg-white text-[#0A1628] border border-[#CBD5E1] hover:border-[#DC2626]"
+                    ? "bg-red-600 text-white border-red-600"
+                    : "bg-white text-[#0A1628] border-[#CBD5E1] hover:border-[#0A1628]"
                 }`}
               >
                 {t.checkRiskLabel}
@@ -905,120 +899,183 @@ export default function LandingPage() {
           </div>
 
           <div
-            className={`rounded-2xl p-4 text-xs sm:text-sm flex items-start gap-3 ${
+            className={`mt-4 rounded-xl p-4 text-xs sm:text-sm font-medium leading-relaxed ${
               selectedDrug === "safe"
-                ? "bg-[#ECFDF5] border border-[#A7F3D0] text-[#065F46]"
-                : "bg-[#FEF2F2] border border-[#FECACA] text-[#991B1B]"
+                ? "bg-emerald-50 text-emerald-950 border border-emerald-200"
+                : "bg-red-50 text-red-950 border border-red-200"
             }`}
           >
-            {selectedDrug === "safe" ? (
-              <CheckCircle weight="fill" className="w-5 h-5 shrink-0 mt-0.5 text-[#059669]" />
-            ) : (
-              <WarningOctagon
-                weight="fill"
-                className="w-5 h-5 shrink-0 mt-0.5 text-[#DC2626] animate-bounce"
-              />
-            )}
-            <p className="leading-relaxed">
-              {selectedDrug === "safe" ? t.checkResultSafe : t.checkResultRisk}
-            </p>
+            {selectedDrug === "safe" ? t.checkResultSafe : t.checkResultRisk}
           </div>
         </div>
       </section>
 
-      {/* TWO SIDES SECTION */}
-      <section className="w-full max-w-[1536px] mx-auto px-4 sm:px-8 lg:px-12 xl:px-16 py-12 sm:py-20 space-y-8">
-        <div className="space-y-2">
-          <p className="text-xs font-bold uppercase tracking-widest text-[#006EFF]">
+      {/* STORY & BEYOND ONE CLINIC */}
+      <section className="w-full bg-[#F8FAFC] border-y border-[#E2E8F0] py-14 sm:py-24">
+        <div className="w-full max-w-[1536px] mx-auto px-4 sm:px-8 lg:px-12 xl:px-16 space-y-16">
+          <div className="grid lg:grid-cols-12 gap-8 lg:gap-12 items-center">
+            <div className="lg:col-span-6 space-y-4">
+              <span className="text-xs font-bold uppercase tracking-wider text-[#006EFF]">
+                {t.storyEyebrow}
+              </span>
+              <h2 className="text-2xl sm:text-4xl font-bold tracking-[-0.03em] text-[#0A1628]">
+                {t.storyTitle}
+              </h2>
+              <p className="text-sm sm:text-base text-[#475569] leading-relaxed">{t.storyP1}</p>
+              <p className="text-sm sm:text-base text-[#475569] leading-relaxed">{t.storyP2}</p>
+              <div className="pt-1">
+                <Link
+                  href="/about"
+                  className="inline-flex items-center gap-2 text-sm font-bold text-[#006EFF] hover:underline"
+                >
+                  {t.storyLink}
+                  <ArrowRight weight="bold" className="w-4 h-4" />
+                </Link>
+              </div>
+            </div>
+
+            <div className="lg:col-span-6">
+              <div className="rounded-2xl border border-[#E2E8F0] bg-white p-4 shadow-sm">
+                <div className="aspect-[16/10] w-full overflow-hidden rounded-xl bg-[#F1F5F9]">
+                  <img
+                    src="/images/emergency-care.jpg"
+                    alt={t.storyTitle}
+                    className="h-full w-full object-cover object-center"
+                  />
+                </div>
+                <p className="mt-3 text-xs sm:text-sm text-[#475569]">{t.storyCardNote}</p>
+              </div>
+            </div>
+          </div>
+
+          <div className="grid lg:grid-cols-12 gap-8 lg:gap-12 items-center">
+            <div className="lg:col-span-6 order-2 lg:order-1">
+              <div className="rounded-2xl border border-[#E2E8F0] bg-white p-4 shadow-sm">
+                <div className="aspect-[16/10] w-full overflow-hidden rounded-xl bg-[#F1F5F9]">
+                  <img
+                    src="/images/records-drawer.jpg"
+                    alt={t.africaTitle}
+                    className="h-full w-full object-cover object-center"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div className="lg:col-span-6 order-1 lg:order-2 space-y-4">
+              <span className="text-xs font-bold uppercase tracking-wider text-[#006EFF]">
+                {t.africaEyebrow}
+              </span>
+              <h2 className="text-2xl sm:text-4xl font-bold tracking-[-0.03em] text-[#0A1628]">
+                {t.africaTitle}
+              </h2>
+              <p className="text-sm sm:text-base text-[#475569] leading-relaxed">{t.africaP1}</p>
+              <p className="text-sm sm:text-base text-[#475569] leading-relaxed">{t.africaP2}</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* TWO SIDES (PATIENTS & PROVIDERS) */}
+      <section className="w-full max-w-[1536px] mx-auto px-4 sm:px-8 lg:px-12 xl:px-16 py-14 sm:py-24">
+        <div className="max-w-2xl space-y-2">
+          <span className="text-xs font-bold uppercase tracking-wider text-[#006EFF]">
             {t.sidesEyebrow}
-          </p>
-          <h2 className="text-3xl sm:text-4xl font-bold tracking-tight text-[#0A1628]">
+          </span>
+          <h2 className="text-2xl sm:text-4xl font-bold tracking-[-0.03em] text-[#0A1628]">
             {t.sidesTitle}
           </h2>
         </div>
 
-        <div className="grid md:grid-cols-2 gap-6">
-          <div className="rounded-3xl border border-[#E2E8F0] bg-[#F8FAFC] p-6 sm:p-8 flex flex-col justify-between gap-6">
+        <div className="mt-8 grid md:grid-cols-2 gap-6 items-stretch">
+          <div className="flex flex-col justify-between rounded-2xl border border-[#E2E8F0] bg-white p-6 sm:p-8 shadow-sm">
             <div className="space-y-3">
-              <div className="w-11 h-11 rounded-2xl bg-[#EFF6FF] flex items-center justify-center text-[#006EFF]">
+              <div className="w-11 h-11 rounded-2xl bg-[#EFF6FF] text-[#006EFF] flex items-center justify-center">
                 <UserCircle weight="duotone" className="w-6 h-6" />
               </div>
               <h3 className="text-xl font-bold text-[#0A1628]">{t.patientTitle}</h3>
               <p className="text-sm text-[#475569] leading-relaxed">{t.patientDesc}</p>
             </div>
-            <Link
-              href="/onboarding"
-              className="inline-flex items-center gap-2 text-sm font-bold text-[#006EFF] hover:underline"
-            >
-              {t.patientCta}
-              <ArrowRight weight="bold" className="w-4 h-4" />
-            </Link>
+            <div className="pt-6">
+              <Link
+                href="/signup?role=patient"
+                className="inline-flex items-center gap-2 text-sm font-bold text-[#006EFF] hover:underline"
+              >
+                {t.patientCta}
+                <ArrowRight weight="bold" className="w-4 h-4" />
+              </Link>
+            </div>
           </div>
 
-          <div className="rounded-3xl border border-[#E2E8F0] bg-[#F8FAFC] p-6 sm:p-8 flex flex-col justify-between gap-6">
+          <div className="flex flex-col justify-between rounded-2xl border border-[#E2E8F0] bg-white p-6 sm:p-8 shadow-sm">
             <div className="space-y-3">
-              <div className="w-11 h-11 rounded-2xl bg-[#EFF6FF] flex items-center justify-center text-[#006EFF]">
+              <div className="w-11 h-11 rounded-2xl bg-[#EFF6FF] text-[#006EFF] flex items-center justify-center">
                 <Hospital weight="duotone" className="w-6 h-6" />
               </div>
               <h3 className="text-xl font-bold text-[#0A1628]">{t.providerTitle}</h3>
               <p className="text-sm text-[#475569] leading-relaxed">{t.providerDesc}</p>
             </div>
-            <Link
-              href="/provider/scan"
-              className="inline-flex items-center gap-2 text-sm font-bold text-[#006EFF] hover:underline"
-            >
-              {t.providerCta}
-              <ArrowRight weight="bold" className="w-4 h-4" />
-            </Link>
-          </div>
-        </div>
-      </section>
-
-      {/* PRIVACY / 2-TIER SECTION */}
-      <section className="w-full max-w-[1536px] mx-auto px-4 sm:px-8 lg:px-12 xl:px-16 py-12 sm:py-20">
-        <div className="rounded-3xl border border-[#E2E8F0] bg-white p-6 sm:p-10 grid lg:grid-cols-12 gap-8 items-center">
-          <div className="lg:col-span-6 space-y-4">
-            <p className="text-xs font-bold uppercase tracking-widest text-[#006EFF]">
-              {t.privacyEyebrow}
-            </p>
-            <h2 className="text-2xl sm:text-4xl font-bold tracking-tight text-[#0A1628]">
-              {t.privacyTitle}
-            </h2>
-            <p className="text-sm sm:text-base text-[#475569] leading-relaxed">{t.privacyDesc}</p>
-            <Link
-              href="/privacy"
-              className="inline-flex items-center gap-2 text-sm font-bold text-[#006EFF] hover:underline pt-1"
-            >
-              {t.privacyLink}
-              <ArrowRight weight="bold" className="w-4 h-4" />
-            </Link>
-          </div>
-
-          <div className="lg:col-span-6 space-y-4">
-            <div className="rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] p-5 flex items-start gap-3.5">
-              <ClockCountdown weight="duotone" className="w-6 h-6 text-[#006EFF] shrink-0 mt-0.5" />
-              <div>
-                <h3 className="text-sm sm:text-base font-bold text-[#0A1628]">{t.t1Title}</h3>
-                <p className="text-xs sm:text-sm text-[#475569] mt-1">{t.t1Desc}</p>
-              </div>
-            </div>
-
-            <div className="rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] p-5 flex items-start gap-3.5">
-              <LockKey weight="duotone" className="w-6 h-6 text-[#006EFF] shrink-0 mt-0.5" />
-              <div>
-                <h3 className="text-sm sm:text-base font-bold text-[#0A1628]">{t.t2Title}</h3>
-                <p className="text-xs sm:text-sm text-[#475569] mt-1">{t.t2Desc}</p>
-              </div>
+            <div className="pt-6">
+              <Link
+                href="/provider/scan"
+                className="inline-flex items-center gap-2 text-sm font-bold text-[#006EFF] hover:underline"
+              >
+                {t.providerCta}
+                <ArrowRight weight="bold" className="w-4 h-4" />
+              </Link>
             </div>
           </div>
         </div>
       </section>
 
-      {/* BOTTOM CTA */}
-      <section className="w-full max-w-[1536px] mx-auto px-4 sm:px-8 lg:px-12 xl:px-16 pb-16 sm:pb-24">
+      {/* PRIVACY & 2-TIER ACCESS */}
+      <section className="w-full bg-[#F8FAFC] border-y border-[#E2E8F0] py-14 sm:py-20">
+        <div className="w-full max-w-[1536px] mx-auto px-4 sm:px-8 lg:px-12 xl:px-16">
+          <div className="grid lg:grid-cols-12 gap-8 items-center">
+            <div className="lg:col-span-5 space-y-3">
+              <span className="text-xs font-bold uppercase tracking-wider text-[#006EFF]">
+                {t.privacyEyebrow}
+              </span>
+              <h2 className="text-2xl sm:text-3xl font-bold tracking-[-0.03em] text-[#0A1628]">
+                {t.privacyTitle}
+              </h2>
+              <p className="text-sm text-[#475569] leading-relaxed">{t.privacyDesc}</p>
+              <div className="pt-1">
+                <Link
+                  href="/privacy"
+                  className="inline-flex items-center gap-2 text-sm font-bold text-[#006EFF] hover:underline"
+                >
+                  {t.privacyLink}
+                  <ArrowRight weight="bold" className="w-4 h-4" />
+                </Link>
+              </div>
+            </div>
+
+            <div className="lg:col-span-7 grid sm:grid-cols-2 gap-4">
+              <div className="rounded-2xl border border-[#E2E8F0] bg-white p-5 space-y-2">
+                <div className="flex items-center gap-2 text-sm font-bold text-[#0A1628]">
+                  <ShieldCheck weight="duotone" className="w-5 h-5 text-[#006EFF]" />
+                  <span>{t.t1Title}</span>
+                </div>
+                <p className="text-xs sm:text-sm text-[#475569] leading-relaxed">{t.t1Desc}</p>
+              </div>
+
+              <div className="rounded-2xl border border-[#E2E8F0] bg-white p-5 space-y-2">
+                <div className="flex items-center gap-2 text-sm font-bold text-[#0A1628]">
+                  <LockKey weight="duotone" className="w-5 h-5 text-[#006EFF]" />
+                  <span>{t.t2Title}</span>
+                </div>
+                <p className="text-xs sm:text-sm text-[#475569] leading-relaxed">{t.t2Desc}</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* FINAL CTA */}
+      <section className="w-full max-w-[1536px] mx-auto px-4 sm:px-8 lg:px-12 xl:px-16 py-14 sm:py-20">
         <div className="rounded-3xl bg-[#006EFF] text-white p-8 sm:p-12 flex flex-col md:flex-row md:items-center md:justify-between gap-6">
-          <div className="space-y-2 max-w-xl">
-            <h2 className="text-2xl sm:text-4xl font-bold tracking-tight">{t.ctaTitle}</h2>
+          <div className="space-y-1.5 max-w-xl">
+            <h2 className="text-2xl sm:text-4xl font-bold tracking-[-0.03em]">{t.ctaTitle}</h2>
             <p className="text-sm sm:text-base text-white/90">{t.ctaSub}</p>
           </div>
           <Link
