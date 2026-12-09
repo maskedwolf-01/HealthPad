@@ -69,6 +69,10 @@ const COPY: Record<
     f3Desc: string;
     f4Title: string;
     f4Desc: string;
+    svg1Title: string;
+    svg1Desc: string;
+    svg2Title: string;
+    svg2Desc: string;
     checkerTitle: string;
     checkerSub: string;
     checkSafeLabel: string;
@@ -151,6 +155,12 @@ const COPY: Record<
     f4Title: "Family Care & Live Alerts",
     f4Desc:
       "Care for parents, children, or siblings from one account, with instant alerts whenever someone checks your card.",
+    svg1Title: "Instant Scan Alerts & Updates",
+    svg1Desc:
+      "Get notified immediately whenever a hospital, clinic, or pharmacy accesses your health passport.",
+    svg2Title: "Coverage & Care Passport Ready",
+    svg2Desc:
+      "Keep emergency vitals, allergies, and verified care details ready across clinics and pharmacies.",
     checkerTitle: "Try Quick Medicine Safety Check",
     checkerSub: "Tap a sample drug check to see how HealthPad warns you in plain words:",
     checkSafeLabel: "Paracetamol 500mg",
@@ -237,6 +247,12 @@ const COPY: Record<
     f4Title: "Family Care & Instant Alert",
     f4Desc:
       "Manage health card for mama, papa, pikin, or brother under one account, plus alert when person check am.",
+    svg1Title: "Sharp Scan Alert & Update",
+    svg1Desc:
+      "See alert sharp-sharp any time hospital, clinic, or chemist scan your health card.",
+    svg2Title: "Health Card & Cover Ready",
+    svg2Desc:
+      "Keep emergency info, allergy, and verified record ready across clinics and chemists.",
     checkerTitle: "Try Quick Drug Safety Check",
     checkerSub: "Tap one sample below to see how HealthPad warn you in plain words:",
     checkSafeLabel: "Paracetamol 500mg",
@@ -323,6 +339,12 @@ const COPY: Record<
     f4Title: "Ìtọ́jú Ìdílé & Ìfitónilétí Lẹ́sẹ̀kẹsẹ̀",
     f4Desc:
       "Ṣàkóso ìlera àwọn òbí, ọmọ, tàbí ẹ̀gbọ́n/àbúrò lábẹ́ àkáǹtì kan pẹ̀lú ìfitónilétí nígbàkígbà.",
+    svg1Title: "Ìfitónilétí Àyẹ̀wò Lẹ́sẹ̀kẹsẹ̀",
+    svg1Desc:
+      "Gba ìfitónilétí nígbàkígbà tí ilé-ìwòsàn tàbí ilé-oògùn bá ṣàyẹ̀wò ìwé ìlera rẹ.",
+    svg2Title: "Ìwé Ìlera & Ààbò Múra Silẹ̀",
+    svg2Desc:
+      "Pa àlàyé pàjáwìrì, ara kíkà, àti àkọsílẹ̀ mọ́ káàkiri àwọn ilé-ìtọ́jú.",
     checkerTitle: "Dán Àyẹ̀wò Ààbò Oògùn Wò",
     checkerSub: "Tẹ ọ̀kan lára àpẹẹrẹ wọ̀nyí láti rí bí HealthPad ṣe ń kìlọ̀ ní èdè rọrùn:",
     checkSafeLabel: "Paracetamol 500mg",
@@ -409,6 +431,12 @@ const COPY: Record<
     f4Title: "Nlekọta Ezinụlọ & Ọkwa Ozuzo",
     f4Desc:
       "Lelee ahụike nne na nna, ụmụaka, ma ọ bụ ụmụnne n'otu akaụntụ, jikwaa ọkwa mgbe onye ọ bụla nyochara kaadị gị.",
+    svg1Title: "Ọkwa Nyocha Ozuzo",
+    svg1Desc:
+      "Nweta ọkwa ozugbo mgbe ụlọ ọgwụ ma ọ bụ ụlọ ahịa ọgwụ nyochara paspọtụ ahụike gị.",
+    svg2Title: "Paspọtụ & Nchebe Dị Njikere",
+    svg2Desc:
+      "Debe ozi mberede, ihe na-adịghị mma n'ahụ, na ndekọ kwadoro n'ofe ụlọ ọgwụ.",
     checkerTitle: "Nwalee Nyocha Nchebe Ọgwụ Ngwa Ngwa",
     checkerSub: "Pịa otu ọmụmaatụ dị n'okpuru ka ị hụ ka HealthPad si adọ aka ná ntị n'okwu mfe:",
     checkSafeLabel: "Paracetamol 500mg",
@@ -495,6 +523,12 @@ const COPY: Record<
     f4Title: "Kula Da Iyali & Sanarwa Nan Take",
     f4Desc:
       "Kula da lafiyar iyaye, yara, ko 'yan'uwa a ƙarƙashin asusu ɗaya tare da sanarwa idan an duba katinka.",
+    svg1Title: "Sanarwar Duba Nan Take",
+    svg1Desc:
+      "Karɓi sanarwa nan take idan asibiti ko shagon magani ya duba katin lafiyarka.",
+    svg2Title: "Katin Lafiya & Kariya A Shirye",
+    svg2Desc:
+      "Ajiye bayanan gaggawa, rashin jituwar jiki, da ingantattun bayanai a ko'ina.",
     checkerTitle: "Gwada Duba Lafiyar Magani Cikin Sauri",
     checkerSub: "Danna ɗaya daga cikin misalan nan don ganin yadda HealthPad ke gargaɗi cikin sauƙi:",
     checkSafeLabel: "Paracetamol 500mg",
@@ -542,6 +576,7 @@ export default function LandingPage() {
       image: "/images/doctor-consultation.jpg",
       icon: <Stethoscope weight="duotone" className="w-5 h-5 text-[#006EFF]" />,
       iconAnim: "",
+      cropClass: "object-cover object-top",
     },
     {
       title: t.f2Title,
@@ -549,6 +584,7 @@ export default function LandingPage() {
       image: "/images/pharmacy-check.jpg",
       icon: <Pill weight="duotone" className="w-5 h-5 text-[#006EFF]" />,
       iconAnim: "",
+      cropClass: "object-cover object-top",
     },
     {
       title: t.f3Title,
@@ -556,6 +592,7 @@ export default function LandingPage() {
       image: "/images/lab-test.jpg",
       icon: <FileText weight="duotone" className="w-5 h-5 text-[#006EFF]" />,
       iconAnim: "",
+      cropClass: "object-cover object-top",
     },
     {
       title: t.f4Title,
@@ -563,6 +600,7 @@ export default function LandingPage() {
       image: "/images/family-care.jpg",
       icon: <UsersThree weight="duotone" className="w-5 h-5 text-[#006EFF]" />,
       iconAnim: "animate-pulse",
+      cropClass: "object-cover object-top",
     },
   ];
 
@@ -785,13 +823,13 @@ export default function LandingPage() {
             </div>
 
             <div className="lg:col-span-6 w-full max-w-xl mx-auto lg:max-w-none">
-              <div className="relative rounded-[20px] sm:rounded-[24px] overflow-hidden border border-white/10 h-[300px] sm:h-[380px] bg-slate-900">
+              <div className="relative rounded-[20px] sm:rounded-[24px] overflow-hidden border border-white/10 h-[360px] sm:h-[420px] bg-slate-900">
                 <img
                   src="/images/emergency-room.jpg"
                   alt="Emergency medical care"
-                  className="w-full h-full object-cover object-center"
+                  className="w-full h-full object-cover object-top"
                 />
-                <div className="absolute inset-0 bg-gradient-to-t from-[#0A1628]/85 via-transparent to-transparent" />
+                <div className="absolute inset-0 bg-gradient-to-t from-[#0A1628]/90 via-transparent to-transparent" />
                 <div className="absolute bottom-3 left-3 right-3 sm:bottom-5 sm:left-5 sm:right-5 flex items-center gap-3 bg-[#0A1628]/90 backdrop-blur-md border border-white/15 rounded-xl sm:rounded-2xl p-3 sm:p-4">
                   <ClockCountdown weight="duotone" className="w-6 h-6 sm:w-7 sm:h-7 text-[#6EADFF] shrink-0" />
                   <p className="text-[11px] sm:text-sm text-slate-200 font-medium leading-snug">
@@ -803,8 +841,8 @@ export default function LandingPage() {
           </div>
 
           <div className="grid lg:grid-cols-12 gap-8 lg:gap-14 items-center">
-            <div className="lg:col-span-6 order-2 lg:order-1 w-full max-w-xl mx-auto lg:max-w-none">
-              <div className="relative rounded-[20px] sm:rounded-[24px] overflow-hidden border border-white/10 h-[280px] sm:h-[360px] bg-slate-900">
+            <div className="lg:col-span-6 order-2 lg:order-1 w-full max-w-md mx-auto">
+              <div className="relative rounded-[20px] sm:rounded-[24px] overflow-hidden border border-white/10 h-[380px] sm:h-[440px] bg-slate-900">
                 <img
                   src="/images/paper-folders.jpg"
                   alt="Stacked paper medical folders"
@@ -834,7 +872,7 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* MVP FEATURES & INTERACTIVE DRUG CHECK */}
+      {/* MVP FEATURES, 2 SVGS & INTERACTIVE DRUG CHECK */}
       <section className="w-full max-w-[1440px] mx-auto px-4 sm:px-8 lg:px-12 xl:px-16 py-16 sm:py-24 space-y-10">
         <div className="max-w-2xl space-y-2.5">
           <p className="text-xs font-bold tracking-[0.14em] uppercase text-[#006EFF]">
@@ -848,22 +886,24 @@ export default function LandingPage() {
           </p>
         </div>
 
-        <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-6">
+        <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-6 items-stretch">
           {featureCards.map((item) => (
             <div
               key={item.title}
               className="bg-[#F8FAFC] rounded-[22px] p-5 border border-[#E2E8F0] flex flex-col justify-between gap-4"
             >
               <div className="space-y-3.5">
-                <div className="w-full h-44 sm:h-48 overflow-hidden rounded-[16px] bg-white border border-[#E2E8F0]">
+                <div className="w-full h-64 sm:h-72 overflow-hidden rounded-[16px] bg-white border border-[#E2E8F0]">
                   <img
                     src={item.image}
                     alt={item.title}
-                    className="w-full h-full object-cover object-center"
+                    className={`w-full h-full ${item.cropClass}`}
                   />
                 </div>
                 <div className="flex items-center gap-2">
-                  <span className={`w-8 h-8 rounded-lg bg-white border border-[#E2E8F0] flex items-center justify-center shrink-0 ${item.iconAnim}`}>
+                  <span
+                    className={`w-8 h-8 rounded-lg bg-white border border-[#E2E8F0] flex items-center justify-center shrink-0 ${item.iconAnim}`}
+                  >
                     {item.icon}
                   </span>
                   <h3 className="text-base font-bold text-[#0A1628] leading-snug">
@@ -874,6 +914,37 @@ export default function LandingPage() {
               </div>
             </div>
           ))}
+        </div>
+
+        {/* 2 SVG Illustrations with Aligned Heights */}
+        <div className="grid md:grid-cols-2 gap-6 items-stretch">
+          <div className="bg-[#F8FAFC] rounded-[22px] p-6 border border-[#E2E8F0] flex flex-col justify-between gap-4">
+            <div className="w-full h-60 rounded-[16px] bg-white border border-[#E2E8F0] p-4 flex items-center justify-center overflow-hidden">
+              <img
+                src="/images/multilingual-chat_2.svg"
+                alt={t.svg1Title}
+                className="max-h-full max-w-full w-auto h-auto object-contain"
+              />
+            </div>
+            <div className="space-y-1">
+              <h3 className="text-lg font-bold text-[#0A1628]">{t.svg1Title}</h3>
+              <p className="text-sm text-[#475569] leading-relaxed">{t.svg1Desc}</p>
+            </div>
+          </div>
+
+          <div className="bg-[#F8FAFC] rounded-[22px] p-6 border border-[#E2E8F0] flex flex-col justify-between gap-4">
+            <div className="w-full h-60 rounded-[16px] bg-white border border-[#E2E8F0] p-4 flex items-center justify-center overflow-hidden">
+              <img
+                src="/images/offline-card_2.svg"
+                alt={t.svg2Title}
+                className="max-h-full max-w-full w-auto h-auto object-contain"
+              />
+            </div>
+            <div className="space-y-1">
+              <h3 className="text-lg font-bold text-[#0A1628]">{t.svg2Title}</h3>
+              <p className="text-sm text-[#475569] leading-relaxed">{t.svg2Desc}</p>
+            </div>
+          </div>
         </div>
 
         {/* Interactive Medicine Safety Check */}
@@ -1035,7 +1106,7 @@ export default function LandingPage() {
             </div>
 
             <div className="lg:col-span-6 w-full max-w-[420px] mx-auto">
-              <div className="rounded-[24px] overflow-hidden border border-[#E2E8F0] shadow-xl h-[420px] sm:h-[460px] bg-white">
+              <div className="rounded-[24px] overflow-hidden border border-[#E2E8F0] shadow-xl h-[460px] sm:h-[520px] bg-white">
                 <img
                   src="/images/doctor-tablet.jpg"
                   alt="Healthcare provider with digital medical tablet"
