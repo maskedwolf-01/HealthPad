@@ -19,11 +19,10 @@ import {
   UsersThree,
   Stethoscope,
   CheckCircle,
-  Translate,
 } from "@phosphor-icons/react";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
-import { useLanguage, LANGUAGE_OPTIONS, AppLanguage } from "@/context/LanguageContext";
+import { useLanguage, AppLanguage } from "@/context/LanguageContext";
 
 const COPY: Record<
   AppLanguage,
@@ -530,48 +529,49 @@ const COPY: Record<
 };
 
 export default function LandingPage() {
-  const { language, setLanguage } = useLanguage();
+  const { language } = useLanguage();
   const t = COPY[language];
 
   const [previewMode, setPreviewMode] = useState<"emergency" | "full">("emergency");
   const [selectedDrug, setSelectedDrug] = useState<"safe" | "risk">("safe");
 
+  const featureCards = [
+    {
+      title: t.f1Title,
+      desc: t.f1Desc,
+      image: "/images/doctor-consultation.jpg",
+      icon: <Stethoscope weight="duotone" className="w-5 h-5 text-[#006EFF]" />,
+      iconAnim: "",
+    },
+    {
+      title: t.f2Title,
+      desc: t.f2Desc,
+      image: "/images/pharmacy-check.jpg",
+      icon: <Pill weight="duotone" className="w-5 h-5 text-[#006EFF]" />,
+      iconAnim: "",
+    },
+    {
+      title: t.f3Title,
+      desc: t.f3Desc,
+      image: "/images/lab-test.jpg",
+      icon: <FileText weight="duotone" className="w-5 h-5 text-[#006EFF]" />,
+      iconAnim: "",
+    },
+    {
+      title: t.f4Title,
+      desc: t.f4Desc,
+      image: "/images/family-care.jpg",
+      icon: <UsersThree weight="duotone" className="w-5 h-5 text-[#006EFF]" />,
+      iconAnim: "animate-pulse",
+    },
+  ];
+
   return (
     <div className="min-h-screen w-full overflow-x-hidden bg-white text-[#0A1628]">
       <Navbar />
 
-      {/* Quick Language Bar */}
-      <div className="border-b border-[#E2E8F0] bg-[#F8FAFC]">
-        <div className="max-w-7xl mx-auto px-4 sm:px-8 lg:px-12 py-2.5 flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2 text-xs text-[#475569]">
-            <Translate weight="duotone" className="w-4 h-4 text-[#006EFF]" />
-            <span>Choose your language for everyday care</span>
-          </div>
-
-          <div className="flex items-center gap-1.5 flex-wrap">
-            {LANGUAGE_OPTIONS.map((opt) => {
-              const active = language === opt.code;
-              return (
-                <button
-                  key={opt.code}
-                  type="button"
-                  onClick={() => setLanguage(opt.code)}
-                  className={`px-2.5 py-1 rounded-full text-xs font-semibold transition-colors ${
-                    active
-                      ? "bg-[#006EFF] text-white"
-                      : "bg-white text-[#334155] border border-[#CBD5E1] hover:border-[#006EFF]"
-                  }`}
-                >
-                  {opt.label}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      </div>
-
       {/* HERO SECTION */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-8 lg:px-12 pt-8 pb-14 sm:pt-14 sm:pb-24">
+      <section className="w-full max-w-[1440px] mx-auto px-4 sm:px-8 lg:px-12 xl:px-16 pt-8 pb-14 sm:pt-14 sm:pb-24">
         <div className="grid lg:grid-cols-12 gap-10 lg:gap-12 items-center">
           {/* Left Copy */}
           <div className="lg:col-span-6 space-y-5 sm:space-y-6">
@@ -587,10 +587,13 @@ export default function LandingPage() {
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 pt-1">
               <Link
                 href="/onboarding"
-                className="inline-flex items-center justify-center gap-2 px-6 py-3.5 sm:px-7 sm:py-4 rounded-full bg-[#006EFF] text-white text-sm font-bold hover:bg-[#0058CC] transition-colors shadow-lg shadow-[#006EFF]/20"
+                className="group inline-flex items-center justify-center gap-2 px-6 py-3.5 sm:px-7 sm:py-4 rounded-full bg-[#006EFF] text-white text-sm font-bold hover:bg-[#0058CC] transition-colors shadow-lg shadow-[#006EFF]/20"
               >
                 {t.primaryCta}
-                <ArrowRight weight="bold" className="w-4 h-4" />
+                <ArrowRight
+                  weight="bold"
+                  className="w-4 h-4 transition-transform group-hover:translate-x-1"
+                />
               </Link>
               <Link
                 href="/provider/scan"
@@ -618,223 +621,188 @@ export default function LandingPage() {
             </div>
           </div>
 
-          {/* Right Interactive Passport */}
-          <div className="lg:col-span-6 w-full max-w-[480px] mx-auto lg:max-w-none">
-            <div className="bg-[#0A1628] rounded-[24px] sm:rounded-[32px] p-4 sm:p-7 flex flex-col items-center gap-4 shadow-2xl shadow-[#0A1628]/20">
-              <div className="inline-flex p-1 rounded-full bg-white/10 border border-white/15 max-w-full">
-                <button
-                  type="button"
-                  onClick={() => setPreviewMode("emergency")}
-                  className={`px-3 sm:px-4 py-1.5 rounded-full text-[11px] sm:text-xs font-bold transition-all whitespace-nowrap ${
-                    previewMode === "emergency"
-                      ? "bg-[#006EFF] text-white"
-                      : "text-white/75 hover:text-white"
-                  }`}
-                >
-                  {t.tier1Btn}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setPreviewMode("full")}
-                  className={`px-3 sm:px-4 py-1.5 rounded-full text-[11px] sm:text-xs font-bold transition-all whitespace-nowrap ${
-                    previewMode === "full"
-                      ? "bg-[#006EFF] text-white"
-                      : "text-white/75 hover:text-white"
-                  }`}
-                >
-                  {t.tier2Btn}
-                </button>
+          {/* Right Interactive Passport Card */}
+          <div className="lg:col-span-6">
+            <div className="rounded-[28px] bg-[#061124] p-5 sm:p-7 shadow-2xl border border-white/10">
+              <div className="flex items-center justify-between gap-2 mb-4">
+                <div className="inline-flex rounded-full bg-white/10 p-1">
+                  <button
+                    type="button"
+                    onClick={() => setPreviewMode("emergency")}
+                    className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-colors ${
+                      previewMode === "emergency"
+                        ? "bg-[#006EFF] text-white"
+                        : "text-white/75 hover:text-white"
+                    }`}
+                  >
+                    {t.tier1Btn}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPreviewMode("full")}
+                    className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-colors ${
+                      previewMode === "full"
+                        ? "bg-[#006EFF] text-white"
+                        : "text-white/75 hover:text-white"
+                    }`}
+                  >
+                    {t.tier2Btn}
+                  </button>
+                </div>
+                <span className="text-[11px] text-white/60 hidden sm:inline">{t.sampleNote}</span>
               </div>
 
-              <div className="w-full max-w-[420px] bg-white rounded-[20px] p-4 sm:p-6 space-y-4 shadow-xl">
-                <div className="flex items-center justify-between gap-2">
-                  <img
-                    src="/images/logo-blue.png"
-                    alt="HealthPad"
-                    className="h-4 sm:h-5 w-auto object-contain"
-                  />
-                  <span className="text-[10px] sm:text-[11px] font-bold tracking-widest text-[#64748B] uppercase">
-                    {t.passportLabel}
-                  </span>
-                </div>
-
-                <div className="h-px bg-[#E2E8F0]" />
-
-                <div className="flex items-center justify-between gap-3">
-                  <div className="space-y-0.5 min-w-0 flex-1">
-                    <h2 className="text-lg sm:text-xl font-bold text-[#0A1628] truncate">
-                      Adebayo Ogunleye
-                    </h2>
-                    <p className="text-xs sm:text-sm font-bold text-[#006EFF]">
-                      HP · 8492 2026
-                    </p>
-                    <p className="text-[11px] sm:text-xs text-[#475569] truncate">
-                      DOB: 14 Aug 2001 · Lagos, NG
-                    </p>
-                    <p className="text-[10px] sm:text-[11px] text-[#64748B]">
-                      {t.sampleNote}
-                    </p>
+              <div className="rounded-2xl bg-white text-[#0A1628] p-5 sm:p-6 space-y-4">
+                <div className="flex items-start justify-between gap-4">
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <span className="text-base font-extrabold text-[#006EFF]">Health Pad</span>
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-[#64748B]">
+                        {t.passportLabel}
+                      </span>
+                    </div>
+                    <h2 className="text-lg sm:text-xl font-bold mt-1">Adebayo Ogunleye</h2>
+                    <p className="text-xs text-[#006EFF] font-semibold">HP · 8492 2026</p>
+                    <p className="text-[11px] text-[#64748B]">DOB: 14 Aug 2001 · Lagos, NG</p>
                   </div>
-
-                  <div className="p-1.5 sm:p-2 bg-white rounded-xl border border-[#E2E8F0] shrink-0">
+                  <div className="p-2 rounded-xl border border-[#E2E8F0] bg-white shrink-0">
                     <QRCodeSVG
-                      value="https://healthpad-omega.vercel.app/provider/patient/HP-8492-2026"
+                      value="https://healthpad-omega.vercel.app/p/HP-8492-2026"
                       size={72}
                       level="M"
-                      fgColor="#0A1628"
-                      bgColor="#FFFFFF"
                     />
                   </div>
                 </div>
 
-                <div className="grid grid-cols-3 gap-2">
-                  <div className="bg-[#F1F5F9] rounded-xl p-2.5">
-                    <p className="text-[10px] sm:text-[11px] font-medium text-[#64748B]">
-                      Blood / Geno
-                    </p>
-                    <p className="text-xs sm:text-sm font-bold text-[#0A1628] mt-0.5">
-                      O+ · AS
-                    </p>
+                <div className="grid grid-cols-3 gap-2.5 text-left">
+                  <div className="rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] p-3">
+                    <p className="text-[10px] text-[#64748B]">Blood / Geno</p>
+                    <p className="text-sm font-bold text-[#0A1628] mt-0.5">O+ · AS</p>
                   </div>
-                  <div className="bg-red-50 border border-red-200 rounded-xl p-2.5">
-                    <p className="text-[10px] sm:text-[11px] font-bold text-red-700">
-                      Allergy
-                    </p>
-                    <p className="text-xs sm:text-sm font-bold text-red-800 mt-0.5 truncate">
-                      Penicillin
-                    </p>
+                  <div className="rounded-xl bg-[#FEF2F2] border border-[#FECACA] p-3">
+                    <p className="text-[10px] text-[#DC2626]">Allergy</p>
+                    <p className="text-sm font-bold text-[#DC2626] mt-0.5">Penicillin</p>
                   </div>
-                  <div className="bg-[#F1F5F9] rounded-xl p-2.5">
-                    <p className="text-[10px] sm:text-[11px] font-medium text-[#64748B]">
-                      Records
-                    </p>
-                    <p className="text-xs sm:text-sm font-bold text-[#0A1628] mt-0.5">
-                      12 verified
-                    </p>
+                  <div className="rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] p-3">
+                    <p className="text-[10px] text-[#64748B]">Records</p>
+                    <p className="text-sm font-bold text-[#0A1628] mt-0.5">12 verified</p>
                   </div>
                 </div>
 
                 {previewMode === "emergency" ? (
-                  <div className="rounded-xl bg-red-50/70 border border-red-200/80 p-3 flex items-start gap-2.5">
+                  <div className="rounded-xl bg-[#FEF2F2] border border-[#FECACA] p-3.5 flex items-start gap-2.5">
                     <WarningOctagon
                       weight="fill"
-                      className="w-4 h-4 sm:w-5 sm:h-5 text-red-600 shrink-0 mt-0.5"
+                      className="w-5 h-5 text-[#DC2626] shrink-0 mt-0.5 animate-pulse"
                     />
-                    <p className="text-[11px] sm:text-xs text-[#334155] leading-relaxed">
-                      <span className="font-bold text-red-800">
-                        {t.emergencyAlertTitle}{" "}
-                      </span>
+                    <p className="text-xs text-[#7F1D1D] leading-relaxed">
+                      <strong className="font-bold">{t.emergencyAlertTitle}</strong>{" "}
                       {t.emergencyAlertBody}
                     </p>
                   </div>
                 ) : (
-                  <div className="rounded-xl bg-[#EFF6FF] border border-[#BFDBFE] p-3 space-y-1">
-                    <div className="flex items-center justify-between text-[11px] sm:text-xs">
-                      <span className="font-bold text-[#0A1628]">
-                        {t.historyTitle}
-                      </span>
-                      <span className="text-[10px] sm:text-[11px] font-bold text-[#006EFF]">
+                  <div className="rounded-xl bg-[#EFF6FF] border border-[#BFDBFE] p-3.5 space-y-1.5">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-bold text-[#0A1628]">{t.historyTitle}</span>
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#006EFF] text-white">
                         {t.historyBadge}
                       </span>
                     </div>
-                    <p className="text-[11px] sm:text-xs text-[#334155] leading-relaxed whitespace-pre-line">
+                    <p className="text-xs text-[#334155] whitespace-pre-line leading-relaxed">
                       {t.historyBody}
                     </p>
                   </div>
                 )}
-              </div>
 
-              <div className="flex items-center gap-2 text-[11px] sm:text-xs font-medium text-white/80 text-center px-2">
-                <ShieldCheck weight="fill" className="w-4 h-4 text-[#6EADFF] shrink-0" />
-                <span>{t.scanLogNote}</span>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* STORY & REALITY SECTION */}
-      <section className="bg-[#0A1628] text-white py-16 sm:py-24">
-        <div className="max-w-7xl mx-auto px-4 sm:px-8 lg:px-12 space-y-16 sm:space-y-24">
-          <div className="grid lg:grid-cols-12 gap-8 lg:gap-14 items-center">
-            <div className="lg:col-span-6 space-y-4 sm:space-y-5">
-              <p className="text-xs font-bold tracking-[0.14em] uppercase text-[#6EADFF]">
-                {t.storyEyebrow}
-              </p>
-              <h2 className="text-3xl sm:text-4xl lg:text-5xl font-bold tracking-tight leading-[1.1]">
-                {t.storyTitle}
-              </h2>
-              <p className="text-[15px] sm:text-lg text-slate-300 leading-relaxed">
-                {t.storyP1}
-              </p>
-              <p className="text-sm sm:text-base text-slate-400 leading-relaxed">
-                {t.storyP2}
-              </p>
-              <div className="pt-1">
-                <Link
-                  href="/about"
-                  className="inline-flex items-center gap-2 text-sm font-bold text-[#6EADFF] hover:text-white transition-colors"
-                >
-                  {t.storyLink}
-                  <ArrowRight weight="bold" className="w-4 h-4" />
-                </Link>
-              </div>
-            </div>
-
-            <div className="lg:col-span-6 w-full max-w-xl mx-auto lg:max-w-none">
-              <div className="relative rounded-[20px] sm:rounded-[24px] overflow-hidden border border-white/10 aspect-[16/10] bg-slate-900">
-                <img
-                  src="/images/emergency-room.jpg"
-                  alt="Emergency medical care"
-                  className="w-full h-full object-cover object-center"
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-[#0A1628]/85 via-transparent to-transparent" />
-                <div className="absolute bottom-3 left-3 right-3 sm:bottom-5 sm:left-5 sm:right-5 flex items-center gap-3 bg-[#0A1628]/90 backdrop-blur-md border border-white/15 rounded-xl sm:rounded-2xl p-3 sm:p-4">
-                  <ClockCountdown weight="duotone" className="w-6 h-6 sm:w-7 sm:h-7 text-[#6EADFF] shrink-0" />
-                  <p className="text-[11px] sm:text-sm text-slate-200 font-medium leading-snug">
-                    {t.storyCardNote}
-                  </p>
+                <div className="pt-1 flex items-center gap-2 text-xs text-[#475569]">
+                  <ShieldCheck weight="fill" className="w-4 h-4 text-[#006EFF] shrink-0" />
+                  <span>{t.scanLogNote}</span>
                 </div>
               </div>
             </div>
           </div>
+        </div>
+      </section>
 
-          <div className="grid lg:grid-cols-12 gap-8 lg:gap-14 items-center">
-            <div className="lg:col-span-6 order-2 lg:order-1 w-full max-w-xl mx-auto lg:max-w-none">
-              <div className="relative rounded-[20px] sm:rounded-[24px] overflow-hidden border border-white/10 aspect-[4/3] bg-slate-900">
+      {/* STORY SECTION */}
+      <section className="w-full bg-[#061124] text-white py-16 sm:py-24">
+        <div className="w-full max-w-[1440px] mx-auto px-4 sm:px-8 lg:px-12 xl:px-16 grid lg:grid-cols-12 gap-10 items-center">
+          <div className="lg:col-span-6 space-y-5">
+            <p className="text-xs font-bold uppercase tracking-widest text-[#60A5FA]">
+              {t.storyEyebrow}
+            </p>
+            <h2 className="text-3xl sm:text-4xl font-bold tracking-tight leading-tight">
+              {t.storyTitle}
+            </h2>
+            <p className="text-sm sm:text-base text-white/80 leading-relaxed">{t.storyP1}</p>
+            <p className="text-sm sm:text-base text-white/80 leading-relaxed">{t.storyP2}</p>
+            <div className="pt-2">
+              <Link
+                href="/about"
+                className="inline-flex items-center gap-2 text-sm font-bold text-[#60A5FA] hover:text-white transition-colors"
+              >
+                {t.storyLink}
+                <ArrowRight weight="bold" className="w-4 h-4" />
+              </Link>
+            </div>
+          </div>
+
+          <div className="lg:col-span-6">
+            <div className="rounded-3xl bg-white/5 border border-white/10 overflow-hidden">
+              <div className="h-56 sm:h-64 w-full overflow-hidden bg-white/10">
                 <img
-                  src="/images/paper-folders.jpg"
-                  alt="Paper medical folders"
-                  className="w-full h-full object-cover object-center"
+                  src="/images/emergency-room.jpg"
+                  alt="Emergency care team responding quickly"
+                  className="w-full h-full object-cover object-top"
                 />
               </div>
-            </div>
-
-            <div className="lg:col-span-6 order-1 lg:order-2 space-y-4 sm:space-y-5">
-              <div className="flex items-center gap-2 text-[#6EADFF]">
-                <GlobeHemisphereWest weight="duotone" className="w-5 h-5" />
-                <span className="text-xs font-bold tracking-[0.14em] uppercase">
-                  {t.africaEyebrow}
-                </span>
+              <div className="p-5 flex items-center gap-3 text-xs sm:text-sm text-white/90">
+                <FirstAidKit weight="duotone" className="w-6 h-6 text-[#60A5FA] shrink-0" />
+                <span>{t.storyCardNote}</span>
               </div>
-              <h2 className="text-3xl sm:text-4xl font-bold tracking-tight leading-[1.15]">
-                {t.africaTitle}
-              </h2>
-              <p className="text-[15px] sm:text-base text-slate-300 leading-relaxed">
-                {t.africaP1}
-              </p>
-              <p className="text-sm sm:text-base text-slate-400 leading-relaxed">
-                {t.africaP2}
-              </p>
             </div>
           </div>
         </div>
       </section>
 
-      {/* ALL HEALTHPAD FEATURES SHOWCASE */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-8 lg:px-12 py-16 sm:py-24 space-y-12">
-        <div className="max-w-2xl space-y-2.5">
-          <p className="text-xs font-bold tracking-[0.14em] uppercase text-[#006EFF]">
+      {/* MOBILITY / BEYOND ONE CLINIC SECTION */}
+      <section className="w-full max-w-[1440px] mx-auto px-4 sm:px-8 lg:px-12 xl:px-16 py-16 sm:py-24">
+        <div className="grid lg:grid-cols-12 gap-10 items-center">
+          <div className="lg:col-span-6 order-2 lg:order-1">
+            <div className="rounded-3xl border border-[#E2E8F0] bg-[#F8FAFC] overflow-hidden">
+              <div className="h-56 sm:h-64 w-full overflow-hidden bg-[#E2E8F0]">
+                <img
+                  src="/images/paper-folders.jpg"
+                  alt="Moving from scattered paper folders to connected care"
+                  className="w-full h-full object-cover object-center"
+                />
+              </div>
+              <div className="p-5 flex items-center gap-3 text-xs sm:text-sm text-[#334155]">
+                <GlobeHemisphereWest
+                  weight="duotone"
+                  className="w-6 h-6 text-[#006EFF] shrink-0"
+                />
+                <span>{t.africaP2}</span>
+              </div>
+            </div>
+          </div>
+
+          <div className="lg:col-span-6 order-1 lg:order-2 space-y-5">
+            <p className="text-xs font-bold uppercase tracking-widest text-[#006EFF]">
+              {t.africaEyebrow}
+            </p>
+            <h2 className="text-3xl sm:text-4xl font-bold tracking-tight leading-tight text-[#0A1628]">
+              {t.africaTitle}
+            </h2>
+            <p className="text-sm sm:text-base text-[#475569] leading-relaxed">{t.africaP1}</p>
+          </div>
+        </div>
+      </section>
+
+      {/* 4 FEATURE CARDS SECTION (Clean Top Image Frame, Zero Text Overlap) */}
+      <section className="w-full max-w-[1440px] mx-auto px-4 sm:px-8 lg:px-12 xl:px-16 py-12 sm:py-20 space-y-10">
+        <div className="max-w-2xl space-y-3">
+          <p className="text-xs font-bold uppercase tracking-widest text-[#006EFF]">
             {t.featuresEyebrow}
           </p>
           <h2 className="text-3xl sm:text-4xl font-bold tracking-tight text-[#0A1628]">
@@ -846,95 +814,46 @@ export default function LandingPage() {
         </div>
 
         <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-6">
-          {/* 1. Pre-Visit Symptom Summary */}
-          <div className="bg-[#F8FAFC] border border-[#E2E8F0] rounded-[22px] overflow-hidden flex flex-col">
-            <div className="aspect-[4/3] bg-slate-100 overflow-hidden">
-              <img
-                src="/images/doctor-consultation.jpg"
-                alt={t.f1Title}
-                className="w-full h-full object-cover object-top"
-              />
-            </div>
-            <div className="p-5 space-y-2.5 flex-1">
-              <div className="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-[#EFF6FF] text-[#006EFF]">
-                <Stethoscope weight="duotone" className="w-5 h-5" />
+          {featureCards.map((card) => (
+            <div
+              key={card.title}
+              className="group rounded-2xl border border-[#E2E8F0] bg-white overflow-hidden flex flex-col shadow-sm hover:border-[#006EFF]/50 transition-colors"
+            >
+              <div className="h-48 w-full overflow-hidden bg-[#F1F5F9] shrink-0">
+                <img
+                  src={card.image}
+                  alt={card.title}
+                  className="w-full h-full object-cover object-top transition-transform duration-300 group-hover:scale-105"
+                />
               </div>
-              <h3 className="text-lg font-bold text-[#0A1628]">{t.f1Title}</h3>
-              <p className="text-xs sm:text-sm text-[#475569] leading-relaxed">{t.f1Desc}</p>
-            </div>
-          </div>
-
-          {/* 2. Chemist & Allergy Check */}
-          <div className="bg-[#F8FAFC] border border-[#E2E8F0] rounded-[22px] overflow-hidden flex flex-col">
-            <div className="aspect-[4/3] bg-slate-100 overflow-hidden">
-              <img
-                src="/images/pharmacy-check.jpg"
-                alt={t.f2Title}
-                className="w-full h-full object-cover object-center"
-              />
-            </div>
-            <div className="p-5 space-y-2.5 flex-1">
-              <div className="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-[#EFF6FF] text-[#006EFF]">
-                <Pill weight="duotone" className="w-5 h-5" />
+              <div className="p-5 flex-1 flex flex-col gap-2.5">
+                <div
+                  className={`w-10 h-10 rounded-xl bg-[#EFF6FF] flex items-center justify-center ${card.iconAnim}`}
+                >
+                  {card.icon}
+                </div>
+                <h3 className="text-base font-bold text-[#0A1628]">{card.title}</h3>
+                <p className="text-xs sm:text-sm text-[#475569] leading-relaxed">{card.desc}</p>
               </div>
-              <h3 className="text-lg font-bold text-[#0A1628]">{t.f2Title}</h3>
-              <p className="text-xs sm:text-sm text-[#475569] leading-relaxed">{t.f2Desc}</p>
             </div>
-          </div>
-
-          {/* 3. Lab Result Explainer */}
-          <div className="bg-[#F8FAFC] border border-[#E2E8F0] rounded-[22px] overflow-hidden flex flex-col">
-            <div className="aspect-[4/3] bg-slate-100 overflow-hidden">
-              <img
-                src="/images/lab-test.jpg"
-                alt={t.f3Title}
-                className="w-full h-full object-cover object-top"
-              />
-            </div>
-            <div className="p-5 space-y-2.5 flex-1">
-              <div className="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-[#EFF6FF] text-[#006EFF]">
-                <FileText weight="duotone" className="w-5 h-5" />
-              </div>
-              <h3 className="text-lg font-bold text-[#0A1628]">{t.f3Title}</h3>
-              <p className="text-xs sm:text-sm text-[#475569] leading-relaxed">{t.f3Desc}</p>
-            </div>
-          </div>
-
-          {/* 4. Family Care & Live Alerts */}
-          <div className="bg-[#F8FAFC] border border-[#E2E8F0] rounded-[22px] overflow-hidden flex flex-col">
-            <div className="aspect-[4/3] bg-slate-100 overflow-hidden">
-              <img
-                src="/images/family-care.jpg"
-                alt={t.f4Title}
-                className="w-full h-full object-cover object-top"
-              />
-            </div>
-            <div className="p-5 space-y-2.5 flex-1">
-              <div className="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-[#EFF6FF] text-[#006EFF]">
-                <UsersThree weight="duotone" className="w-5 h-5" />
-              </div>
-              <h3 className="text-lg font-bold text-[#0A1628]">{t.f4Title}</h3>
-              <p className="text-xs sm:text-sm text-[#475569] leading-relaxed">{t.f4Desc}</p>
-            </div>
-          </div>
+          ))}
         </div>
 
-        {/* Live Interactive Drug Safety Demo + SVG Visual Strip */}
-        <div className="grid lg:grid-cols-12 gap-6 items-center bg-[#F8FAFC] border border-[#E2E8F0] rounded-[24px] p-6 sm:p-8">
-          <div className="lg:col-span-7 space-y-4">
-            <h3 className="text-xl sm:text-2xl font-bold text-[#0A1628]">
-              {t.checkerTitle}
-            </h3>
-            <p className="text-sm text-[#475569]">{t.checkerSub}</p>
-
+        {/* Interactive Medicine Safety Check */}
+        <div className="rounded-3xl border border-[#E2E8F0] bg-[#F8FAFC] p-6 sm:p-8 space-y-4">
+          <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+            <div>
+              <h3 className="text-lg sm:text-xl font-bold text-[#0A1628]">{t.checkerTitle}</h3>
+              <p className="text-xs sm:text-sm text-[#475569] mt-1">{t.checkerSub}</p>
+            </div>
             <div className="flex flex-wrap gap-2.5">
               <button
                 type="button"
                 onClick={() => setSelectedDrug("safe")}
-                className={`px-4 py-2 rounded-full text-xs sm:text-sm font-bold transition-colors ${
+                className={`px-4 py-2 rounded-full text-xs font-bold transition-colors ${
                   selectedDrug === "safe"
-                    ? "bg-emerald-600 text-white"
-                    : "bg-white text-[#0A1628] border border-[#CBD5E1]"
+                    ? "bg-[#006EFF] text-white"
+                    : "bg-white text-[#0A1628] border border-[#CBD5E1] hover:border-[#006EFF]"
                 }`}
               >
                 {t.checkSafeLabel}
@@ -942,57 +861,43 @@ export default function LandingPage() {
               <button
                 type="button"
                 onClick={() => setSelectedDrug("risk")}
-                className={`px-4 py-2 rounded-full text-xs sm:text-sm font-bold transition-colors ${
+                className={`px-4 py-2 rounded-full text-xs font-bold transition-colors ${
                   selectedDrug === "risk"
-                    ? "bg-red-600 text-white"
-                    : "bg-white text-[#0A1628] border border-[#CBD5E1]"
+                    ? "bg-[#DC2626] text-white"
+                    : "bg-white text-[#0A1628] border border-[#CBD5E1] hover:border-[#DC2626]"
                 }`}
               >
                 {t.checkRiskLabel}
               </button>
             </div>
-
-            <div
-              className={`rounded-2xl p-4 border flex items-start gap-3 ${
-                selectedDrug === "safe"
-                  ? "bg-emerald-50 border-emerald-200 text-emerald-950"
-                  : "bg-red-50 border-red-200 text-red-950"
-              }`}
-            >
-              {selectedDrug === "safe" ? (
-                <CheckCircle weight="fill" className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
-              ) : (
-                <WarningOctagon weight="fill" className="w-5 h-5 text-red-600 shrink-0 mt-0.5" />
-              )}
-              <p className="text-xs sm:text-sm leading-relaxed font-medium">
-                {selectedDrug === "safe" ? t.checkResultSafe : t.checkResultRisk}
-              </p>
-            </div>
           </div>
 
-          <div className="lg:col-span-5 grid grid-cols-2 gap-4">
-            <div className="bg-white rounded-2xl p-4 border border-[#E2E8F0] flex flex-col items-center justify-center">
-              <img
-                src="/images/multilingual-chat.svg"
-                alt="Everyday communication"
-                className="w-full h-32 object-contain"
+          <div
+            className={`rounded-2xl p-4 text-xs sm:text-sm flex items-start gap-3 ${
+              selectedDrug === "safe"
+                ? "bg-[#ECFDF5] border border-[#A7F3D0] text-[#065F46]"
+                : "bg-[#FEF2F2] border border-[#FECACA] text-[#991B1B]"
+            }`}
+          >
+            {selectedDrug === "safe" ? (
+              <CheckCircle weight="fill" className="w-5 h-5 shrink-0 mt-0.5 text-[#059669]" />
+            ) : (
+              <WarningOctagon
+                weight="fill"
+                className="w-5 h-5 shrink-0 mt-0.5 text-[#DC2626] animate-bounce"
               />
-            </div>
-            <div className="bg-white rounded-2xl p-4 border border-[#E2E8F0] flex flex-col items-center justify-center">
-              <img
-                src="/images/offline-card.svg"
-                alt="Protected health card"
-                className="w-full h-32 object-contain"
-              />
-            </div>
+            )}
+            <p className="leading-relaxed">
+              {selectedDrug === "safe" ? t.checkResultSafe : t.checkResultRisk}
+            </p>
           </div>
         </div>
       </section>
 
-      {/* BUILT FOR BOTH SIDES OF CARE */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-8 lg:px-12 pb-16 sm:pb-24">
-        <div className="max-w-2xl space-y-2.5 mb-10">
-          <p className="text-xs font-bold tracking-[0.14em] uppercase text-[#006EFF]">
+      {/* TWO SIDES SECTION */}
+      <section className="w-full max-w-[1440px] mx-auto px-4 sm:px-8 lg:px-12 xl:px-16 py-12 sm:py-20 space-y-8">
+        <div className="space-y-2">
+          <p className="text-xs font-bold uppercase tracking-widest text-[#006EFF]">
             {t.sidesEyebrow}
           </p>
           <h2 className="text-3xl sm:text-4xl font-bold tracking-tight text-[#0A1628]">
@@ -1001,42 +906,34 @@ export default function LandingPage() {
         </div>
 
         <div className="grid md:grid-cols-2 gap-6">
-          <div className="bg-[#F8FAFC] rounded-[22px] p-6 sm:p-8 border border-[#E2E8F0] flex flex-col justify-between gap-6">
-            <div className="space-y-3.5">
-              <div className="w-12 h-12 rounded-2xl bg-[#006EFF] flex items-center justify-center text-white">
-                <UserCircle weight="duotone" className="w-7 h-7" />
+          <div className="rounded-3xl border border-[#E2E8F0] bg-[#F8FAFC] p-6 sm:p-8 flex flex-col justify-between gap-6">
+            <div className="space-y-3">
+              <div className="w-11 h-11 rounded-2xl bg-[#EFF6FF] flex items-center justify-center text-[#006EFF]">
+                <UserCircle weight="duotone" className="w-6 h-6" />
               </div>
-              <h3 className="text-xl sm:text-2xl font-bold text-[#0A1628]">
-                {t.patientTitle}
-              </h3>
-              <p className="text-sm sm:text-base text-[#475569] leading-relaxed">
-                {t.patientDesc}
-              </p>
+              <h3 className="text-xl font-bold text-[#0A1628]">{t.patientTitle}</h3>
+              <p className="text-sm text-[#475569] leading-relaxed">{t.patientDesc}</p>
             </div>
             <Link
               href="/onboarding"
-              className="w-full inline-flex items-center justify-center gap-2 py-3.5 px-6 rounded-full bg-[#006EFF] text-white text-sm font-bold hover:bg-[#0058CC] transition-colors"
+              className="inline-flex items-center gap-2 text-sm font-bold text-[#006EFF] hover:underline"
             >
               {t.patientCta}
               <ArrowRight weight="bold" className="w-4 h-4" />
             </Link>
           </div>
 
-          <div className="bg-[#F8FAFC] rounded-[22px] p-6 sm:p-8 border border-[#E2E8F0] flex flex-col justify-between gap-6">
-            <div className="space-y-3.5">
-              <div className="w-12 h-12 rounded-2xl bg-[#0A1628] flex items-center justify-center text-white">
-                <Hospital weight="duotone" className="w-7 h-7" />
+          <div className="rounded-3xl border border-[#E2E8F0] bg-[#F8FAFC] p-6 sm:p-8 flex flex-col justify-between gap-6">
+            <div className="space-y-3">
+              <div className="w-11 h-11 rounded-2xl bg-[#EFF6FF] flex items-center justify-center text-[#006EFF]">
+                <Hospital weight="duotone" className="w-6 h-6" />
               </div>
-              <h3 className="text-xl sm:text-2xl font-bold text-[#0A1628]">
-                {t.providerTitle}
-              </h3>
-              <p className="text-sm sm:text-base text-[#475569] leading-relaxed">
-                {t.providerDesc}
-              </p>
+              <h3 className="text-xl font-bold text-[#0A1628]">{t.providerTitle}</h3>
+              <p className="text-sm text-[#475569] leading-relaxed">{t.providerDesc}</p>
             </div>
             <Link
               href="/provider/scan"
-              className="w-full inline-flex items-center justify-center gap-2 py-3.5 px-6 rounded-full bg-white border-2 border-[#0A1628] text-[#0A1628] text-sm font-bold hover:bg-[#0A1628] hover:text-white transition-colors"
+              className="inline-flex items-center gap-2 text-sm font-bold text-[#006EFF] hover:underline"
             >
               {t.providerCta}
               <ArrowRight weight="bold" className="w-4 h-4" />
@@ -1045,81 +942,56 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* PRIVACY & CONSENT SECTION */}
-      <section className="bg-[#F8FAFC] border-t border-[#E2E8F0] py-16 sm:py-24">
-        <div className="max-w-7xl mx-auto px-4 sm:px-8 lg:px-12">
-          <div className="grid lg:grid-cols-12 gap-10 lg:gap-14 items-center">
-            <div className="lg:col-span-6 space-y-5">
-              <p className="text-xs font-bold tracking-[0.14em] uppercase text-[#006EFF]">
-                {t.privacyEyebrow}
-              </p>
-              <h2 className="text-3xl sm:text-4xl font-bold tracking-tight text-[#0A1628] leading-tight">
-                {t.privacyTitle}
-              </h2>
-              <p className="text-[15px] sm:text-base text-[#475569] leading-relaxed">
-                {t.privacyDesc}
-              </p>
+      {/* PRIVACY / 2-TIER SECTION */}
+      <section className="w-full max-w-[1440px] mx-auto px-4 sm:px-8 lg:px-12 xl:px-16 py-12 sm:py-20">
+        <div className="rounded-3xl border border-[#E2E8F0] bg-white p-6 sm:p-10 grid lg:grid-cols-12 gap-8 items-center">
+          <div className="lg:col-span-6 space-y-4">
+            <p className="text-xs font-bold uppercase tracking-widest text-[#006EFF]">
+              {t.privacyEyebrow}
+            </p>
+            <h2 className="text-2xl sm:text-4xl font-bold tracking-tight text-[#0A1628]">
+              {t.privacyTitle}
+            </h2>
+            <p className="text-sm sm:text-base text-[#475569] leading-relaxed">{t.privacyDesc}</p>
+            <Link
+              href="/privacy"
+              className="inline-flex items-center gap-2 text-sm font-bold text-[#006EFF] hover:underline pt-1"
+            >
+              {t.privacyLink}
+              <ArrowRight weight="bold" className="w-4 h-4" />
+            </Link>
+          </div>
 
-              <div className="space-y-3.5 pt-1">
-                <div className="flex items-start gap-3.5 bg-white p-4 rounded-2xl border border-[#E2E8F0]">
-                  <FirstAidKit weight="duotone" className="w-6 h-6 text-[#006EFF] shrink-0 mt-0.5" />
-                  <div>
-                    <h4 className="text-sm font-bold text-[#0A1628]">{t.t1Title}</h4>
-                    <p className="text-xs text-[#64748B] mt-0.5">{t.t1Desc}</p>
-                  </div>
-                </div>
-
-                <div className="flex items-start gap-3.5 bg-white p-4 rounded-2xl border border-[#E2E8F0]">
-                  <LockKey weight="duotone" className="w-6 h-6 text-[#006EFF] shrink-0 mt-0.5" />
-                  <div>
-                    <h4 className="text-sm font-bold text-[#0A1628]">{t.t2Title}</h4>
-                    <p className="text-xs text-[#64748B] mt-0.5">{t.t2Desc}</p>
-                  </div>
-                </div>
-              </div>
-
-              <div className="pt-1">
-                <Link
-                  href="/privacy"
-                  className="inline-flex items-center gap-2 text-sm font-bold text-[#006EFF] hover:underline"
-                >
-                  {t.privacyLink}
-                  <ArrowRight weight="bold" className="w-4 h-4" />
-                </Link>
+          <div className="lg:col-span-6 space-y-4">
+            <div className="rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] p-5 flex items-start gap-3.5">
+              <ClockCountdown weight="duotone" className="w-6 h-6 text-[#006EFF] shrink-0 mt-0.5" />
+              <div>
+                <h3 className="text-sm sm:text-base font-bold text-[#0A1628]">{t.t1Title}</h3>
+                <p className="text-xs sm:text-sm text-[#475569] mt-1">{t.t1Desc}</p>
               </div>
             </div>
 
-            <div className="lg:col-span-6 w-full max-w-[400px] mx-auto">
-              <div className="rounded-[24px] overflow-hidden border border-[#E2E8F0] shadow-xl aspect-[4/5] bg-white">
-                <img
-                  src="/images/doctor-tablet.jpg"
-                  alt="Healthcare provider with digital record"
-                  className="w-full h-full object-cover object-top"
-                />
+            <div className="rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] p-5 flex items-start gap-3.5">
+              <LockKey weight="duotone" className="w-6 h-6 text-[#006EFF] shrink-0 mt-0.5" />
+              <div>
+                <h3 className="text-sm sm:text-base font-bold text-[#0A1628]">{t.t2Title}</h3>
+                <p className="text-xs sm:text-sm text-[#475569] mt-1">{t.t2Desc}</p>
               </div>
             </div>
           </div>
         </div>
       </section>
 
-      {/* FINAL CTA BANNER */}
-      <section className="bg-[#006EFF]">
-        <div className="max-w-7xl mx-auto px-4 sm:px-8 lg:px-12 py-14 sm:py-20 flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
-          <div className="space-y-2 max-w-2xl">
-            <img
-              src="/images/logo-white.png"
-              alt="HealthPad"
-              className="h-6 w-auto object-contain mb-2"
-            />
-            <h2 className="text-3xl sm:text-4xl font-bold tracking-tight text-white">
-              {t.ctaTitle}
-            </h2>
+      {/* BOTTOM CTA */}
+      <section className="w-full max-w-[1440px] mx-auto px-4 sm:px-8 lg:px-12 xl:px-16 pb-16 sm:pb-24">
+        <div className="rounded-3xl bg-[#006EFF] text-white p-8 sm:p-12 flex flex-col md:flex-row md:items-center md:justify-between gap-6">
+          <div className="space-y-2 max-w-xl">
+            <h2 className="text-2xl sm:text-4xl font-bold tracking-tight">{t.ctaTitle}</h2>
             <p className="text-sm sm:text-base text-white/90">{t.ctaSub}</p>
           </div>
-
           <Link
             href="/onboarding"
-            className="inline-flex items-center gap-2 px-7 py-3.5 rounded-full bg-white text-[#0A1628] text-sm font-bold hover:bg-[#EFF6FF] transition-colors shrink-0 shadow-lg"
+            className="inline-flex items-center justify-center gap-2 px-7 py-4 rounded-full bg-white text-[#006EFF] text-sm font-bold hover:bg-[#EFF6FF] transition-colors shrink-0"
           >
             {t.ctaBtn}
             <ArrowRight weight="bold" className="w-4 h-4" />
