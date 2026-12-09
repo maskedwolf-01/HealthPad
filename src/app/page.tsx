@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { QRCodeSVG } from "qrcode.react";
@@ -563,6 +563,45 @@ const COPY: Record<
   },
 };
 
+function ScrollReplaySvg({ src, label }: { src: string; label: string }) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const [playCount, setPlayCount] = useState(0);
+
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting) {
+          setPlayCount((c) => c + 1);
+        }
+      },
+      { threshold: 0.35 }
+    );
+
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
+  return (
+    <div
+      ref={containerRef}
+      className="w-full h-64 rounded-[16px] bg-white border border-[#E2E8F0] p-4 flex items-center justify-center overflow-hidden"
+    >
+      {playCount > 0 && (
+        <object
+          key={`${src}-${playCount}`}
+          type="image/svg+xml"
+          data={src}
+          className="h-full w-auto max-w-full pointer-events-none"
+          aria-label={label}
+        />
+      )}
+    </div>
+  );
+}
+
 export default function LandingPage() {
   const { language } = useLanguage();
   const t = COPY[language];
@@ -926,17 +965,10 @@ export default function LandingPage() {
           ))}
         </div>
 
-        {/* 2 Native Animated SVGs with Aligned Heights */}
+        {/* 2 Native Animated SVGs with Scroll-Into-View Replay */}
         <div className="grid md:grid-cols-2 gap-6 items-stretch">
           <div className="bg-[#F8FAFC] rounded-[22px] p-6 border border-[#E2E8F0] flex flex-col justify-between gap-4">
-            <div className="w-full h-64 rounded-[16px] bg-white border border-[#E2E8F0] p-4 flex items-center justify-center overflow-hidden">
-              <object
-                type="image/svg+xml"
-                data="/images/multilingual-chat.svg"
-                className="h-full w-auto max-w-full pointer-events-none"
-                aria-label={t.svg1Title}
-              />
-            </div>
+            <ScrollReplaySvg src="/images/multilingual-chat.svg" label={t.svg1Title} />
             <div className="space-y-1">
               <h3 className="text-lg font-bold text-[#0A1628]">{t.svg1Title}</h3>
               <p className="text-sm text-[#475569] leading-relaxed">{t.svg1Desc}</p>
@@ -944,14 +976,7 @@ export default function LandingPage() {
           </div>
 
           <div className="bg-[#F8FAFC] rounded-[22px] p-6 border border-[#E2E8F0] flex flex-col justify-between gap-4">
-            <div className="w-full h-64 rounded-[16px] bg-white border border-[#E2E8F0] p-4 flex items-center justify-center overflow-hidden">
-              <object
-                type="image/svg+xml"
-                data="/images/offline-card.svg"
-                className="h-full w-auto max-w-full pointer-events-none"
-                aria-label={t.svg2Title}
-              />
-            </div>
+            <ScrollReplaySvg src="/images/offline-card.svg" label={t.svg2Title} />
             <div className="space-y-1">
               <h3 className="text-lg font-bold text-[#0A1628]">{t.svg2Title}</h3>
               <p className="text-sm text-[#475569] leading-relaxed">{t.svg2Desc}</p>
