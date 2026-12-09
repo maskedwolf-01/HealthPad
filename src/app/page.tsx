@@ -928,7 +928,7 @@ export default function LandingPage() {
           <div className="bg-[#F8FAFC] rounded-[22px] p-6 border border-[#E2E8F0] flex flex-col justify-between gap-4">
             <div className="w-full h-60 rounded-[16px] bg-white border border-[#E2E8F0] p-4 flex items-center justify-center overflow-hidden">
               <img
-                src="/images/multilingual-chat_2.svg"
+                src="/images/multilingual-chat.svg"
                 alt={t.svg1Title}
                 className="max-h-full max-w-full w-auto h-auto object-contain"
               />
@@ -942,7 +942,7 @@ export default function LandingPage() {
           <div className="bg-[#F8FAFC] rounded-[22px] p-6 border border-[#E2E8F0] flex flex-col justify-between gap-4">
             <div className="w-full h-60 rounded-[16px] bg-white border border-[#E2E8F0] p-4 flex items-center justify-center overflow-hidden">
               <img
-                src="/images/offline-card_2.svg"
+                src="/images/offline-card.svg"
                 alt={t.svg2Title}
                 className="max-h-full max-w-full w-auto h-auto object-contain"
               />
