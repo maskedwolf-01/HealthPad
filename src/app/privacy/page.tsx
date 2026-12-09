@@ -2,39 +2,47 @@
 
 import Link from "next/link";
 import {
-  ShieldCheck,
-  LockKey,
   FirstAidKit,
-  ListChecks,
+  LockKey,
   ArrowRight,
+  BellRinging,
 } from "@phosphor-icons/react";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
+import { useLanguage } from "@/context/LanguageContext";
 
 export default function PrivacyPage() {
+  const { language } = useLanguage();
+  const isPidgin = language === "pcm";
+  const isYoruba = language === "yo";
+
   return (
     <div className="min-h-screen w-full overflow-x-hidden bg-white text-[#0A1628]">
       <Navbar />
 
-      {/* Header */}
       <section className="bg-[#0A1628] text-white py-16 sm:py-22">
-        <div className="max-w-5xl mx-auto px-4 sm:px-8 space-y-4">
+        <div className="max-w-6xl mx-auto px-4 sm:px-8 lg:px-12 space-y-4">
           <p className="text-xs font-bold tracking-[0.14em] uppercase text-[#6EADFF]">
-            Privacy &amp; Security Architecture
+            {isYoruba ? "Ààbò Àti Ìkọ̀kọ̀" : isPidgin ? "How We Protect Your Info" : "Privacy & Care Boundaries"}
           </p>
           <h1 className="text-3xl sm:text-5xl font-bold tracking-tight leading-[1.08] max-w-3xl">
-            Your medical data belongs to you—not a filing cabinet.
+            {isYoruba
+              ? "Ìtàn ìlera rẹ jẹ́ ti rẹ—kì í ṣe ti ẹlòmíràn."
+              : isPidgin
+              ? "Your health record na your own—nobody go just open am."
+              : "Your health details belong to you—shared only when needed."}
           </h1>
           <p className="text-[15px] sm:text-lg text-slate-300 leading-relaxed max-w-2xl">
-            HealthPad enforces a strict two-tier consent boundary so emergency
-            responders can save your life without exposing your private medical
-            history.
+            {isYoruba
+              ? "A pín àlàyé pàjáwìrì tí ó ń gba ẹ̀mí là kúrò nínú ìtàn ìlera rẹ tó kún, kí o lè wà ní ààbò ní gbogbo ìgbà."
+              : isPidgin
+              ? "We separate quick emergency info from your full health history so help fit come fast while your private record stay safe."
+              : "HealthPad separates urgent life-saving details from your full history so emergency helpers get key facts fast while private records stay locked."}
           </p>
         </div>
       </section>
 
-      {/* Two-Tier Breakdown */}
-      <section className="max-w-5xl mx-auto px-4 sm:px-8 py-16 sm:py-24 space-y-12">
+      <section className="max-w-6xl mx-auto px-4 sm:px-8 lg:px-12 py-16 sm:py-24 space-y-12">
         <div className="grid md:grid-cols-2 gap-6">
           <div className="bg-[#F8FAFC] border border-[#E2E8F0] rounded-[22px] p-7 space-y-4">
             <div className="w-12 h-12 rounded-2xl bg-[#EFF6FF] flex items-center justify-center text-[#006EFF]">
@@ -44,76 +52,57 @@ export default function PrivacyPage() {
               Tier 1 · Emergency Access
             </span>
             <h2 className="text-xl font-bold text-[#0A1628]">
-              Life-saving vitals only
+              Only what helps in a rush
             </h2>
             <p className="text-sm text-[#475569] leading-relaxed">
-              Visible immediately upon QR scan so paramedics and ER doctors can
-              act within seconds—even if you are unconscious.
+              When someone scans a passport in an emergency, they see essential details like blood group, genotype, serious allergies, and who to call.
             </p>
             <ul className="text-sm text-[#0A1628] font-medium space-y-1.5 pt-2">
               <li>• Blood group &amp; genotype</li>
-              <li>• Severe drug or food allergies</li>
-              <li>• Critical chronic conditions</li>
-              <li>• Emergency next-of-kin contact</li>
+              <li>• Severe drug &amp; food allergies</li>
+              <li>• Emergency contact details</li>
             </ul>
           </div>
 
           <div className="bg-[#F8FAFC] border border-[#E2E8F0] rounded-[22px] p-7 space-y-4">
-            <div className="w-12 h-12 rounded-2xl bg-[#0A1628] flex items-center justify-center text-white">
+            <div className="w-12 h-12 rounded-2xl bg-[#EFF6FF] flex items-center justify-center text-[#006EFF]">
               <LockKey weight="duotone" className="w-7 h-7" />
             </div>
-            <span className="inline-block text-[11px] font-bold uppercase tracking-wider text-[#0A1628]">
-              Tier 2 · Consent Required
+            <span className="inline-block text-[11px] font-bold uppercase tracking-wider text-[#006EFF]">
+              Tier 2 · Protected History
             </span>
             <h2 className="text-xl font-bold text-[#0A1628]">
-              Complete clinical history
+              Locked behind your 4-digit PIN
             </h2>
             <p className="text-sm text-[#475569] leading-relaxed">
-              Locked behind your 4-digit Consent PIN. No clinic, pharmacy, or
-              insurer can view your full history without your explicit approval.
+              Your full visit notes, lab sheets, and prescription history stay protected unless unlocked with your PIN.
             </p>
             <ul className="text-sm text-[#0A1628] font-medium space-y-1.5 pt-2">
-              <li>• Full chronological visit history</li>
-              <li>• Past diagnoses &amp; clinical notes</li>
-              <li>• Prescriptions &amp; dispense logs</li>
-              <li>• Lab results &amp; digitized paper scans</li>
+              <li>• Past clinic visits &amp; care notes</li>
+              <li>• Lab results &amp; prescriptions</li>
+              <li>• Activity updates when records are checked</li>
             </ul>
           </div>
         </div>
 
-        {/* Audit & Isolation */}
-        <div className="grid sm:grid-cols-2 gap-6">
-          <div className="border border-[#E2E8F0] rounded-[20px] p-6 space-y-2.5">
-            <ListChecks weight="duotone" className="w-6 h-6 text-[#006EFF]" />
-            <h3 className="text-lg font-bold text-[#0A1628]">
-              Immutable Access Audit Log
-            </h3>
-            <p className="text-sm text-[#475569] leading-relaxed">
-              Every time a facility scans your passport—whether Emergency or
-              Full—HealthPad logs the facility name, access tier, and exact
-              timestamp directly in your dashboard.
-            </p>
+        <div className="bg-[#F8FAFC] border border-[#E2E8F0] rounded-[22px] p-6 sm:p-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+          <div className="flex items-start gap-3.5">
+            <BellRinging weight="duotone" className="w-6 h-6 text-[#006EFF] shrink-0 mt-0.5" />
+            <div className="space-y-1">
+              <h3 className="text-base font-bold text-[#0A1628]">
+                Clear record of activity
+              </h3>
+              <p className="text-sm text-[#475569]">
+                You can check recent activity on your account and keep control over how your health information is shared.
+              </p>
+            </div>
           </div>
 
-          <div className="border border-[#E2E8F0] rounded-[20px] p-6 space-y-2.5">
-            <ShieldCheck weight="duotone" className="w-6 h-6 text-[#006EFF]" />
-            <h3 className="text-lg font-bold text-[#0A1628]">
-              Database-Level Isolation
-            </h3>
-            <p className="text-sm text-[#475569] leading-relaxed">
-              Backed by PostgreSQL Row-Level Security (RLS), ensuring only you
-              can modify your personal vitals and only verified providers can
-              append stamped clinical records.
-            </p>
-          </div>
-        </div>
-
-        <div className="pt-2">
           <Link
             href="/onboarding"
-            className="inline-flex items-center gap-2 px-7 py-4 rounded-full bg-[#006EFF] text-white text-sm font-bold hover:bg-[#0058CC] transition-colors"
+            className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-[#006EFF] text-white text-sm font-bold hover:bg-[#0058CC] transition-colors shrink-0"
           >
-            Create your secure passport
+            Create passport
             <ArrowRight weight="bold" className="w-4 h-4" />
           </Link>
         </div>
