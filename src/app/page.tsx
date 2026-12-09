@@ -282,7 +282,7 @@ const COPY: Record<
     t2Desc: "Old treatment, lab result, and drug history open only when you allow with PIN.",
     privacyLink: "See how we protect your record",
     ctaTitle: "Keep your health story safe and ready.",
-    ctaSub: "Free emergency passport for individuals. Clear care whenever you need am.",
+    ctaSub: "Free emergency passport for individuals. Clear care whenever you need it.",
     ctaBtn: "Get started free",
   },
   yo: {
@@ -606,11 +606,40 @@ export default function LandingPage() {
   ];
 
   return (
-    <div className="min-h-screen w-full overflow-x-hidden bg-white text-[#0A1628]">
+    <div className="min-h-screen w-full overflow-x-clip scroll-smooth bg-white text-[#0A1628]">
+      <style jsx global>{`
+        @keyframes hpSvgFloatA {
+          0%,
+          100% {
+            transform: translateY(0px) scale(1);
+          }
+          50% {
+            transform: translateY(-6px) scale(1.015);
+          }
+        }
+        @keyframes hpSvgFloatB {
+          0%,
+          100% {
+            transform: translateY(0px) rotate(0deg);
+          }
+          50% {
+            transform: translateY(-5px) rotate(0.6deg);
+          }
+        }
+        .hp-svg-anim-a {
+          animation: hpSvgFloatA 4.2s ease-in-out infinite;
+          will-change: transform;
+        }
+        .hp-svg-anim-b {
+          animation: hpSvgFloatB 4.8s ease-in-out infinite;
+          will-change: transform;
+        }
+      `}</style>
+
       <Navbar />
 
       {/* HERO SECTION */}
-      <section className="w-full max-w-[1440px] mx-auto px-4 sm:px-8 lg:px-12 xl:px-16 pt-8 pb-14 sm:pt-14 sm:pb-24">
+      <section className="w-full px-4 sm:px-8 lg:px-14 xl:px-20 pt-8 pb-14 sm:pt-14 sm:pb-24">
         <div className="grid lg:grid-cols-12 gap-10 lg:gap-12 items-center">
           {/* Left Copy */}
           <div className="lg:col-span-6 space-y-5 sm:space-y-6">
@@ -619,7 +648,7 @@ export default function LandingPage() {
               <span className="block text-[#006EFF]">{t.heroLine2}</span>
             </h1>
 
-            <p className="text-[15px] sm:text-lg text-[#475569] leading-[1.65] max-w-xl">
+            <p className="text-[15px] sm:text-lg text-[#475569] leading-[1.65] max-w-2xl">
               {t.heroBody}
             </p>
 
@@ -661,7 +690,7 @@ export default function LandingPage() {
           </div>
 
           {/* Right Interactive Passport */}
-          <div className="lg:col-span-6 w-full max-w-[480px] mx-auto lg:max-w-none">
+          <div className="lg:col-span-6 w-full">
             <div className="bg-[#0A1628] rounded-[24px] sm:rounded-[32px] p-4 sm:p-7 flex flex-col items-center gap-4 shadow-2xl shadow-[#0A1628]/20">
               <div className="inline-flex p-1 rounded-full bg-white/10 border border-white/15 max-w-full">
                 <button
@@ -688,7 +717,7 @@ export default function LandingPage() {
                 </button>
               </div>
 
-              <div className="w-full max-w-[420px] bg-white rounded-[20px] p-4 sm:p-6 space-y-4 shadow-xl">
+              <div className="w-full max-w-[460px] bg-white rounded-[20px] p-4 sm:p-6 space-y-4 shadow-xl">
                 <div className="flex items-center justify-between gap-2">
                   <img
                     src="/images/logo-blue.png"
@@ -797,7 +826,7 @@ export default function LandingPage() {
 
       {/* STORY & PORTABLE CARE SECTION */}
       <section className="w-full bg-[#0A1628] text-white py-16 sm:py-24">
-        <div className="w-full max-w-[1440px] mx-auto px-4 sm:px-8 lg:px-12 xl:px-16 space-y-16 sm:space-y-24">
+        <div className="w-full px-4 sm:px-8 lg:px-14 xl:px-20 space-y-16 sm:space-y-24">
           <div className="grid lg:grid-cols-12 gap-8 lg:gap-14 items-center">
             <div className="lg:col-span-6 space-y-4 sm:space-y-5">
               <p className="text-xs font-bold tracking-[0.14em] uppercase text-[#6EADFF]">
@@ -823,8 +852,8 @@ export default function LandingPage() {
               </div>
             </div>
 
-            <div className="lg:col-span-6 w-full max-w-xl mx-auto lg:max-w-none">
-              <div className="relative rounded-[20px] sm:rounded-[24px] overflow-hidden border border-white/10 h-[360px] sm:h-[420px] bg-slate-900">
+            <div className="lg:col-span-6 w-full">
+              <div className="relative rounded-[20px] sm:rounded-[24px] overflow-hidden border border-white/10 h-[360px] sm:h-[440px] bg-slate-900">
                 <Image
                   src="/images/emergency-room.jpg"
                   alt="Emergency medical care"
@@ -844,13 +873,13 @@ export default function LandingPage() {
           </div>
 
           <div className="grid lg:grid-cols-12 gap-8 lg:gap-14 items-center">
-            <div className="lg:col-span-6 order-2 lg:order-1 w-full max-w-md mx-auto">
-              <div className="relative rounded-[20px] sm:rounded-[24px] overflow-hidden border border-white/10 h-[380px] sm:h-[440px] bg-slate-900">
+            <div className="lg:col-span-6 order-2 lg:order-1 w-full">
+              <div className="relative rounded-[20px] sm:rounded-[24px] overflow-hidden border border-white/10 h-[380px] sm:h-[460px] bg-slate-900">
                 <Image
                   src="/images/paper-folders.jpg"
                   alt="Stacked paper medical folders"
                   fill
-                  sizes="(max-width: 1024px) 100vw, 448px"
+                  sizes="(max-width: 1024px) 100vw, 50vw"
                   className="object-cover object-center"
                 />
               </div>
@@ -878,8 +907,8 @@ export default function LandingPage() {
       </section>
 
       {/* MVP FEATURES, 2 SVGS & INTERACTIVE DRUG CHECK */}
-      <section className="w-full max-w-[1440px] mx-auto px-4 sm:px-8 lg:px-12 xl:px-16 py-16 sm:py-24 space-y-10">
-        <div className="max-w-2xl space-y-2.5">
+      <section className="w-full px-4 sm:px-8 lg:px-14 xl:px-20 py-16 sm:py-24 space-y-10">
+        <div className="max-w-3xl space-y-2.5">
           <p className="text-xs font-bold tracking-[0.14em] uppercase text-[#006EFF]">
             {t.featuresEyebrow}
           </p>
@@ -898,7 +927,7 @@ export default function LandingPage() {
               className="bg-[#F8FAFC] rounded-[22px] p-5 border border-[#E2E8F0] flex flex-col justify-between gap-4"
             >
               <div className="space-y-3.5">
-                <div className="relative w-full h-64 sm:h-72 overflow-hidden rounded-[16px] bg-white border border-[#E2E8F0]">
+                <div className="relative w-full h-80 sm:h-72 overflow-hidden rounded-[16px] bg-white border border-[#E2E8F0]">
                   <Image
                     src={item.image}
                     alt={item.title}
@@ -923,15 +952,17 @@ export default function LandingPage() {
           ))}
         </div>
 
-        {/* 2 SVG Illustrations with Aligned Heights */}
+        {/* 2 Animated SVG Illustrations with Aligned Heights */}
         <div className="grid md:grid-cols-2 gap-6 items-stretch">
           <div className="bg-[#F8FAFC] rounded-[22px] p-6 border border-[#E2E8F0] flex flex-col justify-between gap-4">
-            <div className="w-full h-60 rounded-[16px] bg-white border border-[#E2E8F0] p-4 flex items-center justify-center overflow-hidden">
-              <img
-                src="/images/multilingual-chat.svg"
-                alt={t.svg1Title}
-                className="max-h-full max-w-full w-auto h-auto object-contain"
-              />
+            <div className="w-full h-64 rounded-[16px] bg-white border border-[#E2E8F0] p-4 flex items-center justify-center overflow-hidden">
+              <div className="hp-svg-anim-a w-full h-full flex items-center justify-center">
+                <img
+                  src="/images/multilingual-chat_2.svg"
+                  alt={t.svg1Title}
+                  className="max-h-full max-w-full w-auto h-auto object-contain"
+                />
+              </div>
             </div>
             <div className="space-y-1">
               <h3 className="text-lg font-bold text-[#0A1628]">{t.svg1Title}</h3>
@@ -940,12 +971,14 @@ export default function LandingPage() {
           </div>
 
           <div className="bg-[#F8FAFC] rounded-[22px] p-6 border border-[#E2E8F0] flex flex-col justify-between gap-4">
-            <div className="w-full h-60 rounded-[16px] bg-white border border-[#E2E8F0] p-4 flex items-center justify-center overflow-hidden">
-              <img
-                src="/images/offline-card.svg"
-                alt={t.svg2Title}
-                className="max-h-full max-w-full w-auto h-auto object-contain"
-              />
+            <div className="w-full h-64 rounded-[16px] bg-white border border-[#E2E8F0] p-4 flex items-center justify-center overflow-hidden">
+              <div className="hp-svg-anim-b w-full h-full flex items-center justify-center">
+                <img
+                  src="/images/offline-card_2.svg"
+                  alt={t.svg2Title}
+                  className="max-h-full max-w-full w-auto h-auto object-contain"
+                />
+              </div>
             </div>
             <div className="space-y-1">
               <h3 className="text-lg font-bold text-[#0A1628]">{t.svg2Title}</h3>
@@ -1005,8 +1038,8 @@ export default function LandingPage() {
       </section>
 
       {/* FOR PATIENTS & PROVIDERS */}
-      <section className="w-full max-w-[1440px] mx-auto px-4 sm:px-8 lg:px-12 xl:px-16 pb-16 sm:pb-24">
-        <div className="max-w-2xl space-y-2.5 mb-10">
+      <section className="w-full px-4 sm:px-8 lg:px-14 xl:px-20 pb-16 sm:pb-24">
+        <div className="max-w-3xl space-y-2.5 mb-10">
           <p className="text-xs font-bold tracking-[0.14em] uppercase text-[#006EFF]">
             {t.sidesEyebrow}
           </p>
@@ -1062,7 +1095,7 @@ export default function LandingPage() {
 
       {/* PRIVACY & CONSENT ARCHITECTURE */}
       <section className="w-full bg-[#F8FAFC] border-t border-[#E2E8F0] py-16 sm:py-24">
-        <div className="w-full max-w-[1440px] mx-auto px-4 sm:px-8 lg:px-12 xl:px-16">
+        <div className="w-full px-4 sm:px-8 lg:px-14 xl:px-20">
           <div className="grid lg:grid-cols-12 gap-10 lg:gap-14 items-center">
             <div className="lg:col-span-6 space-y-5">
               <p className="text-xs font-bold tracking-[0.14em] uppercase text-[#006EFF]">
@@ -1112,13 +1145,13 @@ export default function LandingPage() {
               </div>
             </div>
 
-            <div className="lg:col-span-6 w-full max-w-[420px] mx-auto">
+            <div className="lg:col-span-6 w-full">
               <div className="relative rounded-[24px] overflow-hidden border border-[#E2E8F0] shadow-xl h-[460px] sm:h-[520px] bg-white">
                 <Image
                   src="/images/doctor-tablet.jpg"
                   alt="Healthcare provider with digital medical tablet"
                   fill
-                  sizes="(max-width: 1024px) 100vw, 420px"
+                  sizes="(max-width: 1024px) 100vw, 50vw"
                   className="object-cover object-top"
                 />
               </div>
@@ -1129,7 +1162,7 @@ export default function LandingPage() {
 
       {/* FINAL CTA BANNER */}
       <section className="w-full bg-[#006EFF]">
-        <div className="w-full max-w-[1440px] mx-auto px-4 sm:px-8 lg:px-12 xl:px-16 py-14 sm:py-20 flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
+        <div className="w-full px-4 sm:px-8 lg:px-14 xl:px-20 py-14 sm:py-20 flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
           <div className="space-y-2 max-w-2xl">
             <img
               src="/images/logo-white.png"
