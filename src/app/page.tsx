@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { QRCodeSVG } from "qrcode.react";
 import {
   ShieldCheck,
@@ -824,10 +825,12 @@ export default function LandingPage() {
 
             <div className="lg:col-span-6 w-full max-w-xl mx-auto lg:max-w-none">
               <div className="relative rounded-[20px] sm:rounded-[24px] overflow-hidden border border-white/10 h-[360px] sm:h-[420px] bg-slate-900">
-                <img
+                <Image
                   src="/images/emergency-room.jpg"
                   alt="Emergency medical care"
-                  className="w-full h-full object-cover object-top"
+                  fill
+                  sizes="(max-width: 1024px) 100vw, 50vw"
+                  className="object-cover object-top"
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-[#0A1628]/90 via-transparent to-transparent" />
                 <div className="absolute bottom-3 left-3 right-3 sm:bottom-5 sm:left-5 sm:right-5 flex items-center gap-3 bg-[#0A1628]/90 backdrop-blur-md border border-white/15 rounded-xl sm:rounded-2xl p-3 sm:p-4">
@@ -843,10 +846,12 @@ export default function LandingPage() {
           <div className="grid lg:grid-cols-12 gap-8 lg:gap-14 items-center">
             <div className="lg:col-span-6 order-2 lg:order-1 w-full max-w-md mx-auto">
               <div className="relative rounded-[20px] sm:rounded-[24px] overflow-hidden border border-white/10 h-[380px] sm:h-[440px] bg-slate-900">
-                <img
+                <Image
                   src="/images/paper-folders.jpg"
                   alt="Stacked paper medical folders"
-                  className="w-full h-full object-cover object-center"
+                  fill
+                  sizes="(max-width: 1024px) 100vw, 448px"
+                  className="object-cover object-center"
                 />
               </div>
             </div>
@@ -893,11 +898,13 @@ export default function LandingPage() {
               className="bg-[#F8FAFC] rounded-[22px] p-5 border border-[#E2E8F0] flex flex-col justify-between gap-4"
             >
               <div className="space-y-3.5">
-                <div className="w-full h-64 sm:h-72 overflow-hidden rounded-[16px] bg-white border border-[#E2E8F0]">
-                  <img
+                <div className="relative w-full h-64 sm:h-72 overflow-hidden rounded-[16px] bg-white border border-[#E2E8F0]">
+                  <Image
                     src={item.image}
                     alt={item.title}
-                    className={`w-full h-full ${item.cropClass}`}
+                    fill
+                    sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
+                    className={item.cropClass}
                   />
                 </div>
                 <div className="flex items-center gap-2">
@@ -1106,11 +1113,13 @@ export default function LandingPage() {
             </div>
 
             <div className="lg:col-span-6 w-full max-w-[420px] mx-auto">
-              <div className="rounded-[24px] overflow-hidden border border-[#E2E8F0] shadow-xl h-[460px] sm:h-[520px] bg-white">
-                <img
+              <div className="relative rounded-[24px] overflow-hidden border border-[#E2E8F0] shadow-xl h-[460px] sm:h-[520px] bg-white">
+                <Image
                   src="/images/doctor-tablet.jpg"
                   alt="Healthcare provider with digital medical tablet"
-                  className="w-full h-full object-cover object-top"
+                  fill
+                  sizes="(max-width: 1024px) 100vw, 420px"
+                  className="object-cover object-top"
                 />
               </div>
             </div>
