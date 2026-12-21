@@ -25,21 +25,21 @@ export default function AboutPage() {
       <section className="bg-[#0A1628] text-white py-16 sm:py-24">
         <div className="max-w-6xl mx-auto px-4 sm:px-8 lg:px-12 space-y-5">
           <p className="text-xs font-bold tracking-[0.14em] uppercase text-[#6EADFF]">
-            {isYoruba ? "Ìtàn HealthPad" : isPidgin ? "Why HealthPad Dey" : "Our Story"}
+            {isYoruba ? "Ìtàn HealthPad" : isPidgin ? "About HealthPad" : "About HealthPad"}
           </p>
           <h1 className="text-3xl sm:text-5xl font-bold tracking-tight leading-[1.08] max-w-3xl">
             {isYoruba
-              ? "Ìtàn ìlera rẹ kò gbọ́dọ̀ parẹ́ nígbà tí o bá kúrò ní ilé-ìwòsàn."
+              ? "Àkọsílẹ̀ ìlera ìpìlẹ̀ tí ó wà ní ìṣọ̀kan àti ìròyìn tí ó múra fún DHIS2."
               : isPidgin
-              ? "Your health gist no suppose scatter once you comot hospital."
-              : "Your care story shouldn't get lost when you step out of a clinic."}
+              ? "One patient record for PHCC and clean monthly DHIS2 report."
+              : "Unified PHCC records and automated monthly reporting—built for real clinics."}
           </h1>
           <p className="text-[15px] sm:text-lg text-slate-300 leading-relaxed max-w-2xl">
             {isYoruba
-              ? "A dá HealthPad sílẹ̀ kí àwọn ìdílé àti àwọn olùtọ́jú ìlera lè rí àlàyé ìlera pàtàkì ní ọ̀nà tí ó rọrùn, tí ó tọ́, tí ó sì wà ní ààbò."
+              ? "A ṣe HealthPad fún àwọn ilé-ìwòsàn ìpìlẹ̀ (PHCC) ní Nàìjíríà láti dènà fáìlì tí ó sọnù, ìlọ́po-méjì, àti kíkà ìròyìn oṣooṣù pẹ̀lú ọwọ́."
               : isPidgin
-              ? "We build HealthPad so families and care workers fit see important health gist fast, clear, and safe without plenty wahala."
-              : "We built HealthPad out of a simple belief: when someone needs care, clear and trusted health details should be right there to protect them."}
+              ? "We build HealthPad for Nigerian PHCCs to cut missing folders, duplicate cards, and manual end-of-month tally wahala."
+              : "HealthPad bridges paper-based Primary Healthcare Centres in Nigeria with lifelong HP-XXXX-NG IDs, human-verified AI digitization, offline sync, and DHIS2-ready summaries."}
           </p>
         </div>
       </section>
@@ -49,28 +49,28 @@ export default function AboutPage() {
           <div className="md:col-span-6 space-y-4">
             <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-red-700">
               <WarningOctagon weight="fill" className="w-4 h-4" />
-              {isYoruba ? "Àkókò Pàjáwìrì" : isPidgin ? "When Emergency Happen" : "When Every Second Counts"}
+              {isYoruba ? "Ìṣòro Ní PHCC" : isPidgin ? "PHCC Reality" : "Why Fragmented Paper Fails"}
             </div>
             <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#0A1628]">
               {isYoruba
-                ? "Àwọn ìṣẹ̀lẹ̀ pàjáwìrì nílò ìdáhùn tí ó yára àti tí ó péye."
+                ? "Àwọn fáìlì tí ó túká ń fa ìdádúró àti àṣìṣe ìròyìn."
                 : isPidgin
-                ? "Emergency time no need guesswork."
-                : "Good care starts with knowing what matters most."}
+                ? "Loose registers and missing folders slow clinic flow."
+                : "Lost folders, split registers, and manual tallies cost hours."}
             </h2>
             <p className="text-sm sm:text-base text-[#475569] leading-relaxed">
               {isYoruba
-                ? "Nígbà tí ìjàǹbá tàbí àìsàn pàjáwìrì bá ṣẹlẹ̀, bí àwọn oníṣègùn bá mọ ẹ̀yà ẹ̀jẹ̀, genotype, àti oògùn tí ara kò gba kíákíá, ìrànlọ́wọ́ máa ń yára dé."
+                ? "Ní àwọn ilé-ìwòsàn ìpìlẹ̀ bíi Turaki A PHCC, ANC, immunisation, family planning, àti outpatient máa ń wà nínú ìwé ọ̀tọ̀ọ̀tọ̀, èyí tí ń fa ìṣòro nígbà tí a bá ń ṣe ìròyìn DHIS2."
                 : isPidgin
-                ? "When accident or sudden sickness happen, if helper see blood group, genotype, and drug wey no fit person sharp-sharp, e go save time."
-                : "When a sudden accident or illness happens, knowing a person's blood group, genotype, and severe allergies right away helps care teams act safely and gently."}
+                ? "For PHCCs like Turaki A PHCC, ANC, immunisation, family planning, and outpatient entries sit inside separate books, so month-end DHIS2 tallying takes long and brings mistakes."
+                : "In frontline clinics like Turaki A PHCC, misplaced folders, duplicate card numbers, and separate ANC, immunisation, family planning, and outpatient registers slow check-in and introduce transcription errors during monthly DHIS2 reconciliation."}
             </p>
             <p className="text-sm sm:text-base text-[#475569] leading-relaxed">
               {isYoruba
-                ? "Ní àkókò déédéé pẹ̀lú, àwọn ìdílé ń gbé àkọsílẹ̀ sí ibi kan tí ó rọrùn láti lò fún gbogbo ilé-ìwòsàn tàbí ilé-oògùn."
+                ? "HealthPad kì í ṣe ìwádìí àrùn tàbí fífúnni ní oògùn fúnra rẹ̀—àṣẹ NDPA, ìfọwọ́sí aláìsàn, àti ìdánilójú ènìyàn ló ń ṣàkóso gbogbo àkọsílẹ̀."
                 : isPidgin
-                ? "Even for normal checkup, family fit keep record for one place wey easy to show for clinic or chemist."
-                : "For everyday visits too, families can keep past checkups, lab notes, and medication details together without starting over every time."}
+                ? "HealthPad no dey diagnose or prescribe drug by itself—NDPA consent, role access, and human sign-off keep every record safe."
+                : "HealthPad operates strictly as an administrative records, digitization, and reporting assistant—never autonomous diagnosis or prescribing—backed by NDPA-aligned access controls, explicit consent, and B2B/B2G licensing with zero direct billing to patients."}
             </p>
           </div>
 
@@ -78,7 +78,7 @@ export default function AboutPage() {
             <div className="rounded-[22px] overflow-hidden border border-[#E2E8F0] aspect-[16/10] bg-slate-100 shadow-lg">
               <img
                 src="/images/emergency-room.jpg"
-                alt="Care team supporting a patient"
+                alt="Primary healthcare team reviewing patient records"
                 className="w-full h-full object-cover object-center"
               />
             </div>
@@ -88,25 +88,25 @@ export default function AboutPage() {
         <div className="grid sm:grid-cols-3 gap-6 pt-2">
           <div className="bg-[#F8FAFC] border border-[#E2E8F0] rounded-[20px] p-6 space-y-3">
             <ClockCountdown weight="duotone" className="w-7 h-7 text-[#006EFF]" />
-            <h3 className="text-lg font-bold text-[#0A1628]">Ready in seconds</h3>
+            <h3 className="text-lg font-bold text-[#0A1628]">Sub-10s lookup &amp; dedup</h3>
             <p className="text-sm text-[#475569] leading-relaxed">
-              Vital emergency details open quickly on a scan so helpers aren&apos;t left guessing.
+              Lifelong HP-XXXX-NG IDs, QR cards, and duplicate-folder checks replace shelf hunting and prevent split identities.
             </p>
           </div>
 
           <div className="bg-[#F8FAFC] border border-[#E2E8F0] rounded-[20px] p-6 space-y-3">
             <GlobeHemisphereWest weight="duotone" className="w-7 h-7 text-[#006EFF]" />
-            <h3 className="text-lg font-bold text-[#0A1628]">Made for real homes</h3>
+            <h3 className="text-lg font-bold text-[#0A1628]">Human-verified AI &amp; offline</h3>
             <p className="text-sm text-[#475569] leading-relaxed">
-              Clear everyday wording and multiple languages help every member of the household feel included.
+              Side-by-side photo verification turns legacy sheets into structured timelines with offline queueing and auto-sync.
             </p>
           </div>
 
           <div className="bg-[#F8FAFC] border border-[#E2E8F0] rounded-[20px] p-6 space-y-3">
             <Buildings weight="duotone" className="w-7 h-7 text-[#006EFF]" />
-            <h3 className="text-lg font-bold text-[#0A1628]">Easy for clinics to use</h3>
+            <h3 className="text-lg font-bold text-[#0A1628]">DHIS2-ready &amp; B2B/B2G</h3>
             <p className="text-sm text-[#475569] leading-relaxed">
-              Clinics and chemists can view and update records in a standard browser without heavy setup.
+              Automated daily tallies and anomaly checks for PHCCs and health boards—zero direct charges to patients.
             </p>
           </div>
         </div>
@@ -117,10 +117,10 @@ export default function AboutPage() {
           <div className="space-y-1.5">
             <div className="flex items-center gap-2 text-white/90 text-xs font-bold uppercase tracking-wider">
               <Heartbeat weight="fill" className="w-4 h-4" />
-              Start today
+              ATF AI Challenge 2026
             </div>
             <h2 className="text-2xl sm:text-3xl font-bold text-white">
-              Create your HealthPad passport in two minutes.
+              Test the HealthPad onboarding and clinic flow.
             </h2>
           </div>
           <Link
