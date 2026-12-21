@@ -69,8 +69,8 @@ export default function OnboardingPage() {
   const [facilityCode, setFacilityCode] = useState("");
   const [lgaState, setLgaState] = useState("");
 
-  // Step 2: Role & Device
-  const [role, setRole] = useState<StaffRole | "">("");
+  // Step 2: Role & Device (Defaults to facility_head since this creates the facility)
+  const [role, setRole] = useState<StaffRole | "">("facility_head");
   const [sharedDevice, setSharedDevice] = useState(true);
 
   // Step 3: Named Staff Account + Guardrails
@@ -172,25 +172,52 @@ export default function OnboardingPage() {
 
     setLoading(true);
 
-    const { data, error: authError } = await supabase.auth.signUp({
+    // 1. Create Supabase Auth user
+    const { data: authData, error: authError } = await supabase.auth.signUp({
       email: email.trim(),
       password,
     });
 
-    if (authError || !data.user) {
+    if (authError || !authData.user) {
       setError(authError?.message || "Could not create staff account.");
       setLoading(false);
       return;
     }
 
+    const normalizedCode = facilityCode.trim().toUpperCase();
+
+    // 2. Create real facility row
+    const { data: facility, error: facilityError } = await supabase
+      .from("facilities")
+      .insert({
+        facility_code: normalizedCode,
+        name: facilityName.trim(),
+        lga_state: lgaState.trim(),
+        created_by: authData.user.id,
+      })
+      .select("id, facility_code, name")
+      .single();
+
+    if (facilityError || !facility) {
+      setError(
+        facilityError?.message ||
+          "Could not create facility. If this facility already exists, ask your Officer-in-Charge for a join code."
+      );
+      setLoading(false);
+      return;
+    }
+
+    // 3. Create profile linked to the new facility_id
     const { error: profileError } = await supabase.from("profiles").upsert({
-      id: data.user.id,
+      id: authData.user.id,
       role,
       full_name: fullName.trim(),
       email: email.trim(),
       phone: phone.trim(),
-      facility_name: facilityName.trim(),
-      facility_code: facilityCode.trim(),
+      facility_id: facility.id,
+      facility_code: facility.facility_code,
+      facility_name: facility.name,
+      membership_status: "active",
       onboarding_completed: true,
     });
 
@@ -292,7 +319,7 @@ export default function OnboardingPage() {
             {[
               { id: 1, label: "1. Facility" },
               { id: 2, label: "2. Role & Desk" },
-              { id: 3, label: "3. Staff Account" },
+              { id: 3, label: "3. Admin Account" },
             ].map((item) => (
               <button
                 key={item.id}
@@ -322,10 +349,17 @@ export default function OnboardingPage() {
               <div className="space-y-4">
                 <div className="space-y-1">
                   <h2 className="text-xl sm:text-2xl font-bold text-[#0A1628]">
-                    Facility details
+                    Register your facility
                   </h2>
                   <p className="text-sm text-[#475569]">
                     Fields marked with <span className="text-red-600">*</span> are required.
+                    Have a join code?{" "}
+                    <Link
+                      href="/join"
+                      className="font-bold text-[#006EFF] hover:underline"
+                    >
+                      Join existing facility
+                    </Link>
                   </p>
                 </div>
 
@@ -386,18 +420,18 @@ export default function OnboardingPage() {
                     Your staff role <span className="text-red-600">*</span>
                   </h2>
                   <p className="text-sm text-[#475569]">
-                    Determines default desk permissions and audit attribution.
+                    Choose Officer-in-Charge to generate join codes for your staff.
                   </p>
                 </div>
 
                 <div className="grid sm:grid-cols-2 gap-2.5">
                   {(
                     [
+                      ["facility_head", "Officer-in-Charge", "Admin & staff invites"],
                       ["clerk", "Records Clerk", "Intake, QR & dedup"],
                       ["nurse", "CHEW / Nurse", "ANC, immunisation & vitals"],
                       ["clinician", "Clinician", "OPD & timeline review"],
                       ["data_officer", "M&E / DHIS2 Officer", "Tallies & reconciliation"],
-                      ["facility_head", "Officer-in-Charge", "Facility governance"],
                     ] as const
                   ).map(([value, title, sub]) => (
                     <button
@@ -464,7 +498,7 @@ export default function OnboardingPage() {
                       className="w-4 h-4 text-[#006EFF] shrink-0"
                     />
                     <span>
-                      {facilityName} ({facilityCode}) · {role}
+                      {facilityName} ({facilityCode.trim().toUpperCase()}) · {role}
                     </span>
                   </div>
                 </div>
@@ -575,7 +609,7 @@ export default function OnboardingPage() {
                     disabled={loading}
                     className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-brand-gradient text-white text-sm font-bold shadow-md shadow-[#006EFF]/20 hover:opacity-95 disabled:opacity-60"
                   >
-                    {loading ? "Creating account..." : "Create staff account"}
+                    {loading ? "Creating facility..." : "Create facility account"}
                     <ArrowRight weight="bold" className="w-4 h-4" />
                   </button>
                 </div>
@@ -592,8 +626,13 @@ export default function OnboardingPage() {
               Sign in
             </Link>
             {" · "}
-            Patient looking for an existing ID? Ask your PHCC desk for your{" "}
-            <code className="text-[#0A1628]">HP-XXXX-NG</code> card.
+            Joining an existing PHCC?{" "}
+            <Link
+              href="/join"
+              className="font-bold text-[#006EFF] hover:underline"
+            >
+              Use join code
+            </Link>
           </p>
         </div>
       </main>
