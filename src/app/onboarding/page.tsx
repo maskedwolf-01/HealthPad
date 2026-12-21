@@ -7,13 +7,13 @@ import { ArrowRight, UserCircle, Hospital, ShieldCheck } from "@phosphor-icons/r
 const slides = [
   {
     svg: "/images/records-illustration.svg",
-    title: "Your health records, all in one place.",
-    desc: "Keep your medical history, prescriptions, and test results organized in one secure passport. No more searching through paper folders.",
+    title: "One lifelong HP-XXXX-NG ID per patient.",
+    desc: "Stop duplicate folders and misplaced cards. Link every patient to a scannable QR card and check for matching records before creating a new profile.",
   },
   {
     svg: "/images/connected-care.svg",
-    title: "Your health history goes where you go.",
-    desc: "Moving between hospitals shouldn't mean starting over. Share verified medical records with participating providers in seconds.",
+    title: "Multi-service records, AI-assisted digitization.",
+    desc: "Unify antenatal care, family planning, immunisation, and outpatient visits in one timeline—with side-by-side staff verification for paper scans.",
   },
 ];
 
@@ -45,19 +45,19 @@ export default function OnboardingPage() {
 
           <div className="space-y-3">
             <h2 className="text-3xl xl:text-4xl font-bold tracking-tight leading-tight">
-              {step < 2 ? slides[step].title : "One passport. Every hospital."}
+              {step < 2 ? slides[step].title : "Unified records. DHIS2 ready."}
             </h2>
             <p className="text-base text-white/90 leading-relaxed">
               {step < 2
                 ? slides[step].desc
-                : "Instant Tier 1 emergency triage when seconds count, and strict 4-digit PIN consent for your full clinical history."}
+                : "Offline-resilient clinic operations, NDPA-aligned access control, and automated monthly tallies—with zero direct billing to patients."}
             </p>
           </div>
         </div>
 
         <div className="flex items-center gap-2 text-xs font-semibold text-white/80">
           <ShieldCheck weight="fill" className="w-4 h-4 text-[#C8E0FF]" />
-          <span>Built for Nigerian &amp; African healthcare ecosystems.</span>
+          <span>Built for Nigerian Primary Healthcare Centres (PHCCs).</span>
         </div>
       </div>
 
@@ -124,10 +124,10 @@ export default function OnboardingPage() {
             <div className="flex-1 min-h-0 flex flex-col justify-center gap-4">
               <div className="space-y-1.5 shrink-0">
                 <h1 className="text-2xl sm:text-3xl font-bold tracking-tight leading-tight">
-                  Your health. Unified.
+                  Choose your workspace.
                 </h1>
                 <p className="text-xs sm:text-sm text-white/90 lg:text-[#475569] leading-relaxed">
-                  Choose how you want to use HealthPad to get started.
+                  Select your role to continue into HealthPad.
                 </p>
               </div>
 
@@ -137,7 +137,7 @@ export default function OnboardingPage() {
                   type="image/svg+xml"
                   data="/images/emergency-triage.svg"
                   className="h-full w-auto max-w-full pointer-events-none"
-                  aria-label="Unified health passport"
+                  aria-label="Unified health records"
                 />
               </div>
 
@@ -155,7 +155,7 @@ export default function OnboardingPage() {
                         I&apos;m a Patient
                       </h2>
                       <p className="text-[11px] sm:text-xs text-[#606060] leading-snug">
-                        Create your digital health passport and manage records
+                        Access your HP-XXXX-NG passport, QR card, and consent log
                       </p>
                     </div>
                   </div>
@@ -174,10 +174,10 @@ export default function OnboardingPage() {
                     </div>
                     <div className="min-w-0">
                       <h2 className="text-sm sm:text-base font-bold text-[#0A1628]">
-                        I&apos;m a Healthcare Provider
+                        I&apos;m a PHCC Staff Member
                       </h2>
                       <p className="text-[11px] sm:text-xs text-[#606060] leading-snug">
-                        Verify patients and access authorized medical records
+                        Scan QR cards, digitize paper registers, and export DHIS2 tallies
                       </p>
                     </div>
                   </div>
