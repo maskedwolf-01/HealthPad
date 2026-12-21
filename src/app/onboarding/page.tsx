@@ -12,7 +12,36 @@ import {
   CheckCircle,
 } from "@phosphor-icons/react";
 
-type StaffRole = "facility_head" | "clerk" | "nurse" | "clinician" | "data_officer";
+type StaffRole =
+  | "facility_head"
+  | "clerk"
+  | "nurse"
+  | "clinician"
+  | "data_officer";
+
+const STEP_VISUALS: Record<
+  1 | 2 | 3,
+  { svg: string; headline: string; caption: string }
+> = {
+  1: {
+    svg: "/images/records-illustration.svg",
+    headline: "One lifelong HP-XXXX-NG ID per patient.",
+    caption:
+      "Stop duplicate folders and misplaced cards. Link every patient to a scannable QR card before creating a new profile.",
+  },
+  2: {
+    svg: "/images/connected-care.svg",
+    headline: "Named PHCC accounts, shared-desk ready.",
+    caption:
+      "Attribute ANC, family planning, immunisation, and outpatient entries to real staff—with quick PIN lock on shared tablets.",
+  },
+  3: {
+    svg: "/images/emergency-triage.svg",
+    headline: "Human-verified AI & DHIS2 reconciliation.",
+    caption:
+      "Review digitized registers side-by-side, sync offline queues safely, and export monthly tallies with NDPA guardrails.",
+  },
+};
 
 export default function OnboardingPage() {
   const router = useRouter();
@@ -24,6 +53,8 @@ export default function OnboardingPage() {
   const [role, setRole] = useState<StaffRole>("clerk");
   const [sharedDevice, setSharedDevice] = useState(true);
   const [acceptedGuardrails, setAcceptedGuardrails] = useState(false);
+
+  const activeVisual = STEP_VISUALS[step];
 
   function handleContinueToAuth(e: React.FormEvent) {
     e.preventDefault();
@@ -38,7 +69,10 @@ export default function OnboardingPage() {
     };
 
     try {
-      sessionStorage.setItem("healthpad_facility_onboarding", JSON.stringify(draft));
+      sessionStorage.setItem(
+        "healthpad_facility_onboarding",
+        JSON.stringify(draft)
+      );
     } catch {
       // Ignore storage errors in restricted browsers
     }
@@ -48,8 +82,8 @@ export default function OnboardingPage() {
 
   return (
     <div className="min-h-[100dvh] w-full overflow-x-clip bg-white text-[#0A1628] lg:grid lg:grid-cols-12">
-      {/* LEFT PANEL: Facility Governance Brief */}
-      <aside className="bg-[#0A1628] text-white lg:col-span-5 xl:col-span-4 p-6 sm:p-8 lg:p-10 flex flex-col justify-between gap-8">
+      {/* LEFT PANEL: Blended SVG Showcase + Facility Governance Brief */}
+      <aside className="bg-[#006EFF] text-white lg:col-span-5 xl:col-span-5 p-6 sm:p-8 lg:p-10 flex flex-col justify-between gap-6">
         <div className="flex items-center justify-between">
           <Link href="/">
             <img
@@ -60,48 +94,78 @@ export default function OnboardingPage() {
           </Link>
           <Link
             href="/login"
-            className="text-xs font-bold text-[#6EADFF] hover:text-white transition-colors"
+            className="text-xs font-bold text-[#C8E0FF] hover:text-white transition-colors"
           >
             Staff login
           </Link>
         </div>
 
-        <div className="space-y-4">
-          <span className="inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-widest text-[#6EADFF]">
+        <div className="space-y-4 my-auto">
+          <div className="hidden lg:flex w-full bg-white/95 rounded-[24px] p-5 h-48 xl:h-56 items-center justify-center shadow-xl overflow-hidden">
+            <object
+              key={activeVisual.svg}
+              type="image/svg+xml"
+              data={activeVisual.svg}
+              className="h-full w-auto max-w-full pointer-events-none"
+              aria-label={activeVisual.headline}
+            />
+          </div>
+
+          <span className="inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-widest text-[#C8E0FF]">
             <Hospital weight="duotone" className="w-4 h-4" />
-            PHCC Facility Setup
+            PHCC Facility Setup · Step {step} of 3
           </span>
-          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight leading-tight">
-            Onboard the clinic first—not shared passwords.
+
+          <h1 className="text-2xl xl:text-3xl font-bold tracking-tight leading-tight">
+            {activeVisual.headline}
           </h1>
-          <p className="text-sm text-slate-300 leading-relaxed">
-            Each staff member signs in with their own account for audit trails,
-            while patients receive lifelong HP-XXXX-NG IDs at intake.
+          <p className="text-sm text-white/90 leading-relaxed">
+            {activeVisual.caption}
           </p>
 
-          <div className="space-y-2.5 pt-2 text-xs text-slate-200">
-            <div className="flex items-center gap-2.5 bg-white/5 border border-white/10 rounded-xl p-3">
-              <UsersThree weight="duotone" className="w-4 h-4 text-[#6EADFF] shrink-0" />
-              <span>Named accounts + kiosk PIN lock for shared tablets</span>
+          <div className="hidden sm:grid sm:grid-cols-2 gap-2.5 pt-1 text-xs text-white">
+            <div className="flex items-center gap-2 bg-[#0A1628]/35 border border-white/15 rounded-xl p-2.5">
+              <UsersThree
+                weight="duotone"
+                className="w-4 h-4 text-[#C8E0FF] shrink-0"
+              />
+              <span>Named staff + PIN lock</span>
             </div>
-            <div className="flex items-center gap-2.5 bg-white/5 border border-white/10 rounded-xl p-3">
-              <QrCode weight="duotone" className="w-4 h-4 text-[#6EADFF] shrink-0" />
-              <span>Duplicate-folder check before minting HP-XXXX-NG IDs</span>
+            <div className="flex items-center gap-2 bg-[#0A1628]/35 border border-white/15 rounded-xl p-2.5">
+              <QrCode
+                weight="duotone"
+                className="w-4 h-4 text-[#C8E0FF] shrink-0"
+              />
+              <span>Duplicate-folder guard</span>
             </div>
           </div>
         </div>
 
-        <div className="flex items-center gap-2 text-xs text-slate-400">
-          <ShieldCheck weight="fill" className="w-4 h-4 text-[#6EADFF] shrink-0" />
-          <span>NDPA-aligned · Non-diagnostic records &amp; DHIS2 tallies</span>
+        <div className="flex items-center gap-2 text-xs text-white/85">
+          <ShieldCheck
+            weight="fill"
+            className="w-4 h-4 text-[#C8E0FF] shrink-0"
+          />
+          <span>NDPA-aligned · Non-diagnostic PHCC records &amp; DHIS2</span>
         </div>
       </aside>
 
       {/* RIGHT PANEL: 3-Step Facility Intake */}
-      <main className="lg:col-span-7 xl:col-span-8 flex items-center justify-center p-5 sm:p-8 lg:p-12">
-        <div className="w-full max-w-xl space-y-6">
+      <main className="lg:col-span-7 xl:col-span-7 flex items-center justify-center p-5 sm:p-8 lg:p-10 xl:p-12">
+        <div className="w-full max-w-xl space-y-5">
+          {/* Compact mobile SVG strip */}
+          <div className="lg:hidden w-full bg-[#F8FAFC] border border-[#E2E8F0] rounded-2xl p-3 h-32 flex items-center justify-center overflow-hidden">
+            <object
+              key={`mobile-${activeVisual.svg}`}
+              type="image/svg+xml"
+              data={activeVisual.svg}
+              className="h-full w-auto max-w-full pointer-events-none"
+              aria-label={activeVisual.headline}
+            />
+          </div>
+
           {/* Stepper */}
-          <div className="flex items-center justify-between gap-2 border-b border-[#E2E8F0] pb-4">
+          <div className="flex items-center justify-between gap-2 border-b border-[#E2E8F0] pb-3.5">
             {[
               { id: 1, label: "1. Facility" },
               { id: 2, label: "2. Role & Desk" },
@@ -122,7 +186,7 @@ export default function OnboardingPage() {
             ))}
           </div>
 
-          <form onSubmit={handleContinueToAuth} className="space-y-5">
+          <form onSubmit={handleContinueToAuth} className="space-y-4">
             {step === 1 && (
               <div className="space-y-4">
                 <div className="space-y-1">
@@ -234,7 +298,8 @@ export default function OnboardingPage() {
                     className="rounded border-[#CBD5E1]"
                   />
                   <span>
-                    Shared clinic tablet/PC (enable quick PIN lock between shifts instead of sharing passwords)
+                    Shared clinic tablet/PC (enable quick PIN lock between shifts
+                    instead of sharing passwords)
                   </span>
                 </label>
 
@@ -271,14 +336,22 @@ export default function OnboardingPage() {
 
                 <div className="rounded-2xl bg-[#F8FAFC] border border-[#E2E8F0] p-4 space-y-2 text-xs text-[#475569]">
                   <div className="flex items-center gap-2 text-[#0A1628] font-bold">
-                    <CheckCircle weight="fill" className="w-4 h-4 text-[#006EFF]" />
+                    <CheckCircle
+                      weight="fill"
+                      className="w-4 h-4 text-[#006EFF]"
+                    />
                     <span>Summary</span>
                   </div>
                   <p>
-                    Facility: <strong className="text-[#0A1628]">{facilityName || "PHCC"}</strong> ({facilityCode})
+                    Facility:{" "}
+                    <strong className="text-[#0A1628]">
+                      {facilityName || "PHCC"}
+                    </strong>{" "}
+                    ({facilityCode})
                   </p>
                   <p>
-                    Role: <strong className="text-[#0A1628]">{role}</strong> · B2B/B2G licensing (₦0 direct patient billing)
+                    Role: <strong className="text-[#0A1628]">{role}</strong> ·
+                    B2B/B2G licensing (₦0 direct patient billing)
                   </p>
                 </div>
 
@@ -291,7 +364,9 @@ export default function OnboardingPage() {
                     className="mt-0.5 rounded border-[#CBD5E1]"
                   />
                   <span>
-                    I confirm HealthPad is used for records, human-verified AI digitization, and reporting—not autonomous diagnosis or prescribing—and I will record patient consent per NDPA.
+                    I confirm HealthPad is used for records, human-verified AI
+                    digitization, and reporting—not autonomous diagnosis or
+                    prescribing—and I will record patient consent per NDPA.
                   </span>
                 </label>
 
@@ -317,7 +392,10 @@ export default function OnboardingPage() {
 
           <p className="text-xs text-[#64748B] pt-2 border-t border-[#E2E8F0]">
             Already have a staff account?{" "}
-            <Link href="/login" className="font-bold text-[#006EFF] hover:underline">
+            <Link
+              href="/login"
+              className="font-bold text-[#006EFF] hover:underline"
+            >
               Sign in
             </Link>
             {" · "}
