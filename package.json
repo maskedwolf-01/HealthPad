@@ -1,7 +1,14 @@
 {
   "name": "healthpad",
   "version": "1.0.0",
+  "description": "Unified digital patient records and automated primary healthcare reporting for Nigerian PHCCs (ATF AI Challenge 2026).",
   "private": true,
+  "license": "Apache-2.0",
+  "homepage": "https://healthpad-omega.vercel.app",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/maskedwolf-01/HealthPad.git"
+  },
   "scripts": {
     "dev": "next dev",
     "build": "next build",
