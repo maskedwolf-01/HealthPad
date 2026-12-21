@@ -10,7 +10,12 @@ import {
   UsersThree,
   QrCode,
   CheckCircle,
+  EnvelopeSimple,
+  LockSimple,
+  Eye,
+  EyeSlash,
 } from "@phosphor-icons/react";
+import { createClient } from "@/lib/supabase/client";
 
 type StaffRole =
   | "facility_head"
@@ -43,47 +48,165 @@ const STEP_VISUALS: Record<
   },
 };
 
+function RequiredLabel({ children }: { children: React.ReactNode }) {
+  return (
+    <label className="text-xs font-semibold text-[#0A1628]">
+      {children} <span className="text-red-600">*</span>
+    </label>
+  );
+}
+
 export default function OnboardingPage() {
   const router = useRouter();
+  const supabase = createClient();
 
   const [step, setStep] = useState<1 | 2 | 3>(1);
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
+
+  // Step 1: Facility
   const [facilityName, setFacilityName] = useState("");
-  const [facilityCode, setFacilityCode] = useState("PHCC-NG-001");
+  const [facilityCode, setFacilityCode] = useState("");
   const [lgaState, setLgaState] = useState("");
-  const [role, setRole] = useState<StaffRole>("clerk");
+
+  // Step 2: Role & Device
+  const [role, setRole] = useState<StaffRole | "">("");
   const [sharedDevice, setSharedDevice] = useState(true);
+
+  // Step 3: Named Staff Account + Guardrails
+  const [fullName, setFullName] = useState("");
+  const [email, setEmail] = useState("");
+  const [phone, setPhone] = useState("");
+  const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [acceptedGuardrails, setAcceptedGuardrails] = useState(false);
 
   const activeVisual = STEP_VISUALS[step];
 
-  function handleContinueToAuth(e: React.FormEvent) {
+  function validateStep1(): string | null {
+    if (!facilityName.trim()) return "Please enter your facility name.";
+    if (!facilityCode.trim()) return "Please enter your Facility / DHIS2 code.";
+    if (!lgaState.trim()) return "Please enter your LGA and State.";
+    return null;
+  }
+
+  function validateStep2(): string | null {
+    if (!role) return "Please select your staff role to continue.";
+    return null;
+  }
+
+  function validateStep3(): string | null {
+    if (!fullName.trim()) return "Please enter your full name.";
+    if (!email.trim() || !email.includes("@"))
+      return "Please enter a valid work email address.";
+    if (!phone.trim() || phone.trim().length < 7)
+      return "Please enter a valid phone number.";
+    if (password.length < 6)
+      return "Password must be at least 6 characters long.";
+    if (!acceptedGuardrails)
+      return "Please accept the NDPA & non-diagnostic acknowledgment.";
+    return null;
+  }
+
+  function goToStep(target: 1 | 2 | 3) {
+    setError("");
+    if (target <= step) {
+      setStep(target);
+      return;
+    }
+    const err1 = validateStep1();
+    if (err1) {
+      setError(err1);
+      return;
+    }
+    if (target === 3) {
+      const err2 = validateStep2();
+      if (err2) {
+        setError(err2);
+        return;
+      }
+    }
+    setStep(target);
+  }
+
+  function handleNext() {
+    setError("");
+    if (step === 1) {
+      const err = validateStep1();
+      if (err) {
+        setError(err);
+        return;
+      }
+      setStep(2);
+    } else if (step === 2) {
+      const err = validateStep2();
+      if (err) {
+        setError(err);
+        return;
+      }
+      setStep(3);
+    }
+  }
+
+  async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!acceptedGuardrails) return;
+    setError("");
 
-    const draft = {
-      facilityName: facilityName.trim() || "Primary Healthcare Centre",
-      facilityCode: facilityCode.trim() || "PHCC-NG-001",
-      lgaState: lgaState.trim(),
-      role,
-      sharedDevice,
-    };
-
-    try {
-      sessionStorage.setItem(
-        "healthpad_facility_onboarding",
-        JSON.stringify(draft)
-      );
-    } catch {
-      // Ignore storage errors in restricted browsers
+    const err1 = validateStep1();
+    if (err1) {
+      setStep(1);
+      setError(err1);
+      return;
+    }
+    const err2 = validateStep2();
+    if (err2) {
+      setStep(2);
+      setError(err2);
+      return;
+    }
+    const err3 = validateStep3();
+    if (err3) {
+      setError(err3);
+      return;
     }
 
-    router.push(`/signup?role=provider&facilityRole=${role}`);
+    setLoading(true);
+
+    const { data, error: authError } = await supabase.auth.signUp({
+      email: email.trim(),
+      password,
+    });
+
+    if (authError || !data.user) {
+      setError(authError?.message || "Could not create staff account.");
+      setLoading(false);
+      return;
+    }
+
+    const { error: profileError } = await supabase.from("profiles").upsert({
+      id: data.user.id,
+      role,
+      full_name: fullName.trim(),
+      email: email.trim(),
+      phone: phone.trim(),
+      facility_name: facilityName.trim(),
+      facility_code: facilityCode.trim(),
+      onboarding_completed: true,
+    });
+
+    if (profileError) {
+      setError(profileError.message);
+      setLoading(false);
+      return;
+    }
+
+    router.push("/provider/scan");
   }
 
   return (
     <div className="min-h-[100dvh] w-full overflow-x-clip bg-white text-[#0A1628] lg:grid lg:grid-cols-12">
-      {/* LEFT PANEL: Blended SVG Showcase + Facility Governance Brief */}
-      <aside className="bg-[#006EFF] text-white lg:col-span-5 xl:col-span-5 p-6 sm:p-8 lg:p-10 flex flex-col justify-between gap-6">
+      {/* LEFT PANEL: Blended SVG Showcase */}
+      <aside className="bg-[#006EFF] text-white lg:col-span-5 p-6 sm:p-8 lg:p-10 flex flex-col justify-between gap-6">
         <div className="flex items-center justify-between">
           <Link href="/">
             <img
@@ -150,8 +273,8 @@ export default function OnboardingPage() {
         </div>
       </aside>
 
-      {/* RIGHT PANEL: 3-Step Facility Intake */}
-      <main className="lg:col-span-7 xl:col-span-7 flex items-center justify-center p-5 sm:p-8 lg:p-10 xl:p-12">
+      {/* RIGHT PANEL: Unified 3-Step Form */}
+      <main className="lg:col-span-7 flex items-center justify-center p-5 sm:p-8 lg:p-10 xl:p-12">
         <div className="w-full max-w-xl space-y-5">
           {/* Compact mobile SVG strip */}
           <div className="lg:hidden w-full bg-[#F8FAFC] border border-[#E2E8F0] rounded-2xl p-3 h-32 flex items-center justify-center overflow-hidden">
@@ -169,16 +292,18 @@ export default function OnboardingPage() {
             {[
               { id: 1, label: "1. Facility" },
               { id: 2, label: "2. Role & Desk" },
-              { id: 3, label: "3. Guardrails" },
+              { id: 3, label: "3. Staff Account" },
             ].map((item) => (
               <button
                 key={item.id}
                 type="button"
-                onClick={() => setStep(item.id as 1 | 2 | 3)}
+                onClick={() => goToStep(item.id as 1 | 2 | 3)}
                 className={`text-xs font-bold px-3 py-1.5 rounded-full transition-colors ${
                   step === item.id
                     ? "bg-[#006EFF] text-white"
-                    : "bg-[#F1F5F9] text-[#475569] hover:text-[#0A1628]"
+                    : item.id < step
+                    ? "bg-[#EFF6FF] text-[#006EFF]"
+                    : "bg-[#F1F5F9] text-[#64748B]"
                 }`}
               >
                 {item.label}
@@ -186,7 +311,13 @@ export default function OnboardingPage() {
             ))}
           </div>
 
-          <form onSubmit={handleContinueToAuth} className="space-y-4">
+          {error && (
+            <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-xs font-medium text-red-700">
+              {error}
+            </div>
+          )}
+
+          <form onSubmit={handleSubmit} className="space-y-4" noValidate>
             {step === 1 && (
               <div className="space-y-4">
                 <div className="space-y-1">
@@ -194,14 +325,12 @@ export default function OnboardingPage() {
                     Facility details
                   </h2>
                   <p className="text-sm text-[#475569]">
-                    Identify the PHCC workspace your staff account will belong to.
+                    Fields marked with <span className="text-red-600">*</span> are required.
                   </p>
                 </div>
 
                 <div className="space-y-1">
-                  <label className="text-xs font-semibold text-[#0A1628]">
-                    Facility Name
-                  </label>
+                  <RequiredLabel>Facility Name</RequiredLabel>
                   <input
                     type="text"
                     required
@@ -214,9 +343,7 @@ export default function OnboardingPage() {
 
                 <div className="grid sm:grid-cols-2 gap-4">
                   <div className="space-y-1">
-                    <label className="text-xs font-semibold text-[#0A1628]">
-                      Facility / DHIS2 Code
-                    </label>
+                    <RequiredLabel>Facility / DHIS2 Code</RequiredLabel>
                     <input
                       type="text"
                       required
@@ -227,11 +354,10 @@ export default function OnboardingPage() {
                     />
                   </div>
                   <div className="space-y-1">
-                    <label className="text-xs font-semibold text-[#0A1628]">
-                      LGA / State
-                    </label>
+                    <RequiredLabel>LGA / State</RequiredLabel>
                     <input
                       type="text"
+                      required
                       value={lgaState}
                       onChange={(e) => setLgaState(e.target.value)}
                       placeholder="e.g. Epe, Lagos"
@@ -243,7 +369,7 @@ export default function OnboardingPage() {
                 <div className="flex justify-end pt-2">
                   <button
                     type="button"
-                    onClick={() => setStep(2)}
+                    onClick={handleNext}
                     className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-[#006EFF] text-white text-sm font-bold hover:bg-[#0058CC]"
                   >
                     Next
@@ -257,7 +383,7 @@ export default function OnboardingPage() {
               <div className="space-y-4">
                 <div className="space-y-1">
                   <h2 className="text-xl sm:text-2xl font-bold text-[#0A1628]">
-                    Your staff role &amp; device mode
+                    Your staff role <span className="text-red-600">*</span>
                   </h2>
                   <p className="text-sm text-[#475569]">
                     Determines default desk permissions and audit attribution.
@@ -306,14 +432,17 @@ export default function OnboardingPage() {
                 <div className="flex items-center justify-between pt-2">
                   <button
                     type="button"
-                    onClick={() => setStep(1)}
+                    onClick={() => {
+                      setError("");
+                      setStep(1);
+                    }}
                     className="text-sm font-bold text-[#475569] hover:text-[#0A1628]"
                   >
                     Back
                   </button>
                   <button
                     type="button"
-                    onClick={() => setStep(3)}
+                    onClick={handleNext}
                     className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-[#006EFF] text-white text-sm font-bold hover:bg-[#0058CC]"
                   >
                     Next
@@ -324,35 +453,94 @@ export default function OnboardingPage() {
             )}
 
             {step === 3 && (
-              <div className="space-y-4">
+              <div className="space-y-3.5">
                 <div className="space-y-1">
                   <h2 className="text-xl sm:text-2xl font-bold text-[#0A1628]">
-                    NDPA &amp; non-diagnostic confirmation
+                    Create your staff login
                   </h2>
-                  <p className="text-sm text-[#475569]">
-                    Required before creating your named staff credentials.
-                  </p>
-                </div>
-
-                <div className="rounded-2xl bg-[#F8FAFC] border border-[#E2E8F0] p-4 space-y-2 text-xs text-[#475569]">
-                  <div className="flex items-center gap-2 text-[#0A1628] font-bold">
+                  <div className="flex items-center gap-1.5 text-xs text-[#475569]">
                     <CheckCircle
                       weight="fill"
-                      className="w-4 h-4 text-[#006EFF]"
+                      className="w-4 h-4 text-[#006EFF] shrink-0"
                     />
-                    <span>Summary</span>
+                    <span>
+                      {facilityName} ({facilityCode}) · {role}
+                    </span>
                   </div>
-                  <p>
-                    Facility:{" "}
-                    <strong className="text-[#0A1628]">
-                      {facilityName || "PHCC"}
-                    </strong>{" "}
-                    ({facilityCode})
-                  </p>
-                  <p>
-                    Role: <strong className="text-[#0A1628]">{role}</strong> ·
-                    B2B/B2G licensing (₦0 direct patient billing)
-                  </p>
+                </div>
+
+                <div className="space-y-1">
+                  <RequiredLabel>Full Name</RequiredLabel>
+                  <input
+                    type="text"
+                    required
+                    value={fullName}
+                    onChange={(e) => setFullName(e.target.value)}
+                    placeholder="e.g. Aminat Bello"
+                    className="w-full h-11 px-3.5 rounded-xl border border-[#CBD5E1] text-sm focus:outline-none focus:border-[#006EFF]"
+                  />
+                </div>
+
+                <div className="grid sm:grid-cols-2 gap-3">
+                  <div className="space-y-1">
+                    <RequiredLabel>Work Email</RequiredLabel>
+                    <div className="relative">
+                      <EnvelopeSimple
+                        weight="duotone"
+                        className="w-4 h-4 text-[#64748B] absolute left-3.5 top-1/2 -translate-y-1/2"
+                      />
+                      <input
+                        type="email"
+                        required
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                        placeholder="staff@phcc.gov.ng"
+                        className="w-full h-11 pl-10 pr-3 rounded-xl border border-[#CBD5E1] text-sm focus:outline-none focus:border-[#006EFF]"
+                      />
+                    </div>
+                  </div>
+                  <div className="space-y-1">
+                    <RequiredLabel>Phone Number</RequiredLabel>
+                    <input
+                      type="tel"
+                      required
+                      value={phone}
+                      onChange={(e) => setPhone(e.target.value)}
+                      placeholder="+234 800 000 0000"
+                      className="w-full h-11 px-3.5 rounded-xl border border-[#CBD5E1] text-sm focus:outline-none focus:border-[#006EFF]"
+                    />
+                  </div>
+                </div>
+
+                <div className="space-y-1">
+                  <RequiredLabel>Password (min. 6 characters)</RequiredLabel>
+                  <div className="relative">
+                    <LockSimple
+                      weight="duotone"
+                      className="w-4 h-4 text-[#64748B] absolute left-3.5 top-1/2 -translate-y-1/2"
+                    />
+                    <input
+                      type={showPassword ? "text" : "password"}
+                      required
+                      minLength={6}
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      placeholder="Create a strong password"
+                      className="w-full h-11 pl-10 pr-10 rounded-xl border border-[#CBD5E1] text-sm focus:outline-none focus:border-[#006EFF]"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword(!showPassword)}
+                      className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[#64748B]"
+                      aria-label="Toggle password visibility"
+                    >
+                      {showPassword ? (
+                        <EyeSlash className="w-4 h-4" />
+                      ) : (
+                        <Eye className="w-4 h-4" />
+                      )}
+                    </button>
+                  </div>
                 </div>
 
                 <label className="flex items-start gap-3 p-3.5 rounded-xl border border-[#CBD5E1] text-xs text-[#0A1628]">
@@ -364,25 +552,30 @@ export default function OnboardingPage() {
                     className="mt-0.5 rounded border-[#CBD5E1]"
                   />
                   <span>
-                    I confirm HealthPad is used for records, human-verified AI
-                    digitization, and reporting—not autonomous diagnosis or
-                    prescribing—and I will record patient consent per NDPA.
+                    <span className="text-red-600">*</span> I confirm HealthPad
+                    is used for records, human-verified AI digitization, and
+                    reporting—not autonomous diagnosis or prescribing—and I will
+                    record patient consent per NDPA.
                   </span>
                 </label>
 
                 <div className="flex items-center justify-between pt-2">
                   <button
                     type="button"
-                    onClick={() => setStep(2)}
+                    onClick={() => {
+                      setError("");
+                      setStep(2);
+                    }}
                     className="text-sm font-bold text-[#475569] hover:text-[#0A1628]"
                   >
                     Back
                   </button>
                   <button
                     type="submit"
-                    className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-[#006EFF] text-white text-sm font-bold hover:bg-[#0058CC]"
+                    disabled={loading}
+                    className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-brand-gradient text-white text-sm font-bold shadow-md shadow-[#006EFF]/20 hover:opacity-95 disabled:opacity-60"
                   >
-                    Continue to staff account
+                    {loading ? "Creating account..." : "Create staff account"}
                     <ArrowRight weight="bold" className="w-4 h-4" />
                   </button>
                 </div>
