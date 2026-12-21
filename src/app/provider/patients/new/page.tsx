@@ -1,0 +1,206 @@
+"use client";
+
+import React, { useState, Suspense } from "react";
+import { useSearchParams } from "next/navigation";
+import { UserPlus, CheckCircle, WarningCircle } from "@phosphor-icons/react";
+import { createClient } from "@/lib/supabase/client";
+
+function generateHealthPadId() {
+  const num = Math.floor(1000 + Math.random() * 9000);
+  return `HP-${num}-NG`;
+}
+
+function NewPatientForm() {
+  const searchParams = useSearchParams();
+  const supabase = createClient();
+
+  const [fullName, setFullName] = useState("");
+  const [phone, setPhone] = useState(searchParams.get("q") || "");
+  const [sex, setSex] = useState<"F" | "M">("F");
+  const [dateOfBirth, setDateOfBirth] = useState("");
+  const [consentRecorded, setConsentRecorded] = useState(false);
+
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState("");
+  const [createdId, setCreatedId] = useState<string | null>(null);
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setError("");
+    setCreatedId(null);
+
+    if (!fullName.trim()) {
+      setError("Patient full name is required.");
+      return;
+    }
+    if (!consentRecorded) {
+      setError("NDPA patient consent acknowledgment is required.");
+      return;
+    }
+
+    setSubmitting(true);
+
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (!user) {
+      setError("Session expired. Please sign in again.");
+      setSubmitting(false);
+      return;
+    }
+
+    const { data: profile } = await supabase
+      .from("profiles")
+      .select("facility_id")
+      .eq("id", user.id)
+      .single();
+
+    if (!profile?.facility_id) {
+      setError("No facility linked to your account.");
+      setSubmitting(false);
+      return;
+    }
+
+    const healthpadId = generateHealthPadId();
+
+    const { error: insertError } = await supabase.from("patients").insert({
+      facility_id: profile.facility_id,
+      healthpad_id: healthpadId,
+      full_name: fullName.trim(),
+      phone: phone.trim() || null,
+      sex,
+      date_of_birth: dateOfBirth || null,
+      consent_recorded: true,
+      created_by: user.id,
+    });
+
+    setSubmitting(false);
+
+    if (insertError) {
+      setError(insertError.message);
+      return;
+    }
+
+    setCreatedId(healthpadId);
+    setFullName("");
+    setPhone("");
+    setDateOfBirth("");
+    setConsentRecorded(false);
+  }
+
+  return (
+    <div className="max-w-2xl space-y-6">
+      <div>
+        <h2 className="text-xl font-semibold tracking-tight text-[#0A1628]">
+          Register Patient
+        </h2>
+        <p className="text-sm text-[#64748B] mt-0.5">
+          Issue a lifelong HP-XXXX-NG ID under your facility&apos;s NDPA consent log.
+        </p>
+      </div>
+
+      {createdId && (
+        <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center gap-3 text-emerald-900">
+          <CheckCircle weight="fill" className="w-5 h-5 text-emerald-600 shrink-0" />
+          <div className="text-sm">
+            <p className="font-semibold">Patient folder created</p>
+            <p className="font-mono text-xs mt-0.5">Assigned ID: {createdId}</p>
+          </div>
+        </div>
+      )}
+
+      {error && (
+        <div className="p-3.5 rounded-xl bg-red-50 border border-red-200 flex items-start gap-2.5 text-xs text-red-700">
+          <WarningCircle className="w-4 h-4 shrink-0 mt-0.5" />
+          <span>{error}</span>
+        </div>
+      )}
+
+      <form
+        onSubmit={handleSubmit}
+        className="rounded-xl bg-white border border-[#E2E8F0] p-5 sm:p-6 space-y-4"
+      >
+        <div className="space-y-1">
+          <label className="text-xs font-semibold text-[#0A1628]">
+            Full Name <span className="text-red-600">*</span>
+          </label>
+          <input
+            type="text"
+            required
+            value={fullName}
+            onChange={(e) => setFullName(e.target.value)}
+            placeholder="e.g. Folake Adeyemi"
+            className="w-full h-11 px-3.5 rounded-lg border border-[#CBD5E1] text-sm focus:outline-none focus:border-[#006EFF]"
+          />
+        </div>
+
+        <div className="grid sm:grid-cols-3 gap-4">
+          <div className="space-y-1">
+            <label className="text-xs font-semibold text-[#0A1628]">Phone</label>
+            <input
+              type="tel"
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
+              placeholder="0803 000 0000"
+              className="w-full h-11 px-3.5 rounded-lg border border-[#CBD5E1] text-sm focus:outline-none focus:border-[#006EFF]"
+            />
+          </div>
+
+          <div className="space-y-1">
+            <label className="text-xs font-semibold text-[#0A1628]">Sex</label>
+            <select
+              value={sex}
+              onChange={(e) => setSex(e.target.value as "F" | "M")}
+              className="w-full h-11 px-3 rounded-lg border border-[#CBD5E1] text-sm bg-white"
+            >
+              <option value="F">Female</option>
+              <option value="M">Male</option>
+            </select>
+          </div>
+
+          <div className="space-y-1">
+            <label className="text-xs font-semibold text-[#0A1628]">
+              Date of Birth
+            </label>
+            <input
+              type="date"
+              value={dateOfBirth}
+              onChange={(e) => setDateOfBirth(e.target.value)}
+              className="w-full h-11 px-3 rounded-lg border border-[#CBD5E1] text-sm focus:outline-none focus:border-[#006EFF]"
+            />
+          </div>
+        </div>
+
+        <label className="flex items-start gap-2.5 p-3.5 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] text-xs text-[#0A1628]">
+          <input
+            type="checkbox"
+            checked={consentRecorded}
+            onChange={(e) => setConsentRecorded(e.target.checked)}
+            className="mt-0.5 rounded border-[#CBD5E1]"
+          />
+          <span>
+            <span className="text-red-600">*</span> Verbal/written NDPA consent
+            recorded for clinic record-keeping and aggregated reporting.
+          </span>
+        </label>
+
+        <button
+          type="submit"
+          disabled={submitting}
+          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#006EFF] text-white text-xs font-semibold hover:bg-[#0058CC] disabled:opacity-60"
+        >
+          <UserPlus className="w-4 h-4" />
+          <span>{submitting ? "Creating..." : "Create HP ID & Folder"}</span>
+        </button>
+      </form>
+    </div>
+  );
+}
+
+export default function ProviderNewPatientPage() {
+  return (
+    <Suspense fallback={<div className="text-xs text-[#64748B]">Loading...</div>}>
+      <NewPatientForm />
+    </Suspense>
+  );
+}
