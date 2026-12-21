@@ -193,6 +193,7 @@ export default function OnboardingPage() {
         facility_code: normalizedCode,
         name: facilityName.trim(),
         lga_state: lgaState.trim(),
+        shared_device: sharedDevice,
         created_by: authData.user.id,
       })
       .select("id, facility_code, name")
