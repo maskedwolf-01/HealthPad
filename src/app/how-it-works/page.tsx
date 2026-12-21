@@ -16,44 +16,44 @@ import Footer from "@/components/Footer";
 const steps = [
   {
     num: "01",
-    role: "Patient",
-    title: "Create your HealthPad profile",
-    desc: "Enter your blood group, genotype, severe allergies, chronic conditions, emergency contact, and a private 4-digit Consent PIN.",
+    role: "Records Clerk",
+    title: "Register with duplicate checks",
+    desc: "Issue a lifelong HP-XXXX-NG ID after checking names, phone numbers, ages, and prior visits to prevent duplicate folders.",
     icon: UserCirclePlus,
   },
   {
     num: "02",
-    role: "Patient",
-    title: "Get your dynamic QR Health Passport",
-    desc: "HealthPad generates a unique ID (e.g., HP-8492-NG) and a high-contrast QR card you can access anytime from your phone.",
+    role: "Patient + Desk",
+    title: "Generate QR patient card",
+    desc: "Link the HP-XXXX-NG identifier to a scannable QR card and emergency/consent flags accessible on standard phones.",
     icon: QrCode,
   },
   {
     num: "03",
-    role: "Emergency / Provider",
-    title: "Instant Tier 1 emergency scan",
-    desc: "Any verified hospital or responder scans your QR code in their browser to immediately view life-saving vitals—no PIN required.",
+    role: "PHCC / Responder",
+    title: "Fast Tier 1 check-in scan",
+    desc: "Scan the QR code in any browser to pull up the patient record in seconds—targeting under 10 seconds instead of shelf searches.",
     icon: FirstAidKit,
   },
   {
     num: "04",
-    role: "Patient + Provider",
-    title: "PIN-protected Tier 2 clinical history",
-    desc: "To view past diagnoses, lab results, and prescriptions, the provider enters your 4-digit Consent PIN with your approval.",
+    role: "Patient + Staff",
+    title: "Consent-gated Tier 2 timeline",
+    desc: "Unlock full ANC, family planning, immunisation, and outpatient history with explicit patient consent and 4-digit PIN/role checks.",
     icon: LockKeyOpen,
   },
   {
     num: "05",
-    role: "Provider",
-    title: "Log verified records in real time",
-    desc: "Doctors and pharmacists add new diagnoses or prescriptions directly to your timeline, stamped with a verified facility badge.",
+    role: "AI + Staff Sign-Off",
+    title: "Digitize paper with human verification",
+    desc: "Photograph legacy cards or registers, compare AI-extracted fields side-by-side with the original image, and sign off before saving.",
     icon: ClipboardText,
   },
   {
     num: "06",
-    role: "Patient",
-    title: "Real-time audit log transparency",
-    desc: "Every scan is automatically recorded on your phone—showing which facility accessed your passport, what tier they viewed, and when.",
+    role: "Facility / DHIS2",
+    title: "Offline sync & monthly reconciliation",
+    desc: "Queue updates offline with automatic sync, audit every scan, and reconcile daily service tallies for DHIS2-ready exports.",
     icon: BellRinging,
   },
 ];
@@ -70,11 +70,11 @@ export default function HowItWorksPage() {
             How HealthPad Works
           </p>
           <h1 className="text-3xl sm:text-5xl font-bold tracking-tight text-[#0A1628] leading-[1.08] max-w-3xl">
-            From scattered paper folders to a 3-second verified scan.
+            From loose PHCC registers to verified timelines and DHIS2 tallies.
           </h1>
           <p className="text-[15px] sm:text-lg text-[#475569] leading-relaxed max-w-2xl">
-            Designed so patients own their medical data and hospitals can verify
-            it without installing specialized hardware.
+            An administrative records, human-verified AI digitization, and
+            reporting workflow—with zero autonomous diagnosis or prescribing.
           </p>
         </div>
       </section>
@@ -114,11 +114,11 @@ export default function HowItWorksPage() {
         <div className="mt-14 bg-[#0A1628] rounded-[24px] p-7 sm:p-10 flex flex-col md:flex-row items-start md:items-center justify-between gap-6 text-white">
           <div className="space-y-1.5">
             <h3 className="text-xl sm:text-2xl font-bold">
-              Try both sides of HealthPad today.
+              Walk through both sides of the PHCC workflow.
             </h3>
             <p className="text-sm text-slate-300">
-              Set up a patient passport or open the browser-based provider QR
-              scanner.
+              Register an HP-XXXX-NG patient passport or open the browser-based
+              clinic QR scanner.
             </p>
           </div>
           <div className="flex flex-col sm:flex-row gap-3 w-full md:w-auto">
