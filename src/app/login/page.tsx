@@ -1,8 +1,8 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, Suspense } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   CaretLeft,
   EnvelopeSimple,
@@ -10,12 +10,21 @@ import {
   Eye,
   EyeSlash,
   ShieldCheck,
-  QrCode,
+  Hospital,
 } from "@phosphor-icons/react";
 import { createClient } from "@/lib/supabase/client";
 
-export default function LoginPage() {
+const STAFF_ROLES = new Set([
+  "provider",
+  "clerk",
+  "nurse",
+  "clinician",
+  "facility_head",
+]);
+
+function LoginForm() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const supabase = createClient();
 
   const [email, setEmail] = useState("");
@@ -46,7 +55,13 @@ export default function LoginPage() {
       .eq("id", data.user.id)
       .single();
 
-    if (profile?.role === "provider") {
+    const nextPath = searchParams.get("next");
+    if (nextPath && nextPath.startsWith("/")) {
+      router.push(nextPath);
+      return;
+    }
+
+    if (profile?.role && STAFF_ROLES.has(profile.role)) {
       router.push("/provider/scan");
     } else {
       router.push("/patient/dashboard");
@@ -67,21 +82,21 @@ export default function LoginPage() {
 
         <div className="max-w-md space-y-6">
           <div className="w-14 h-14 rounded-2xl bg-[#006EFF]/20 border border-[#006EFF]/40 flex items-center justify-center text-[#6EADFF]">
-            <QrCode weight="duotone" className="w-8 h-8" />
+            <Hospital weight="duotone" className="w-8 h-8" />
           </div>
           <h2 className="text-4xl font-bold tracking-tight leading-[1.1]">
-            Your Health.
-            <span className="block text-[#6EADFF]">Unified.</span>
+            PHCC Records.
+            <span className="block text-[#6EADFF]">DHIS2 Ready.</span>
           </h2>
           <p className="text-base text-slate-300 leading-relaxed">
-            Access your verified digital health passport or sign in to the
-            provider terminal to verify patients in under 3 seconds.
+            Sign in to register patients with HP-XXXX-NG IDs, prevent duplicate
+            folders, verify AI-scanned registers, and export monthly tallies.
           </p>
         </div>
 
         <div className="flex items-center gap-2 text-xs font-medium text-slate-400">
           <ShieldCheck weight="fill" className="w-4 h-4 text-[#6EADFF]" />
-          <span>End-to-end Row-Level Security &amp; Real-time Audit Logging</span>
+          <span>Role-based RLS, NDPA consent &amp; auditable scan logs</span>
         </div>
       </div>
 
@@ -106,9 +121,11 @@ export default function LoginPage() {
           <div className="flex-1 min-h-0 flex flex-col justify-center overflow-y-auto space-y-5">
             <div className="space-y-1">
               <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#0A1628]">
-                Login account
+                Sign in to HealthPad
               </h1>
-              <p className="text-sm text-[#475569]">Welcome back to HealthPad.</p>
+              <p className="text-sm text-[#475569]">
+                PHCC staff &amp; authorized facility access.
+              </p>
             </div>
 
             {error && (
@@ -130,7 +147,7 @@ export default function LoginPage() {
                     required
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    placeholder="example@gmail.com"
+                    placeholder="clerk@phcc.gov.ng"
                     className="w-full h-11 pl-10 pr-3.5 rounded-xl border border-[#CBD5E1] text-sm text-[#0A1628] placeholder:text-[#94A3B8] focus:outline-none focus:border-[#006EFF]"
                   />
                 </div>
@@ -148,7 +165,7 @@ export default function LoginPage() {
                     required
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    placeholder="Enter Password"
+                    placeholder="Enter password"
                     className="w-full h-11 pl-10 pr-10 rounded-xl border border-[#CBD5E1] text-sm text-[#0A1628] placeholder:text-[#94A3B8] focus:outline-none focus:border-[#006EFF]"
                   />
                   <button
@@ -167,19 +184,27 @@ export default function LoginPage() {
                 disabled={loading}
                 className="w-full h-11 mt-2 rounded-full bg-brand-gradient text-white text-sm font-bold shadow-md shadow-[#006EFF]/20 hover:opacity-95 transition-opacity disabled:opacity-60"
               >
-                {loading ? "Signing in..." : "Login"}
+                {loading ? "Signing in..." : "Sign in"}
               </button>
             </form>
           </div>
 
           <p className="text-center text-xs text-[#475569] shrink-0 pt-1">
-            Don&apos;t have an account?{" "}
-            <Link href="/signup" className="font-bold text-[#006EFF] hover:underline">
-              Sign up
+            Setting up a clinic account?{" "}
+            <Link href="/signup?role=provider" className="font-bold text-[#006EFF] hover:underline">
+              Create staff account
             </Link>
           </p>
         </div>
       </div>
     </div>
+  );
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense fallback={<div className="min-h-screen bg-white" />}>
+      <LoginForm />
+    </Suspense>
   );
 }
