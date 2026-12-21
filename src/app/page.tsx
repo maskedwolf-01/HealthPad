@@ -15,11 +15,11 @@ import {
   UserCircle,
   ClockCountdown,
   GlobeHemisphereWest,
-  Pill,
   FileText,
   UsersThree,
   Stethoscope,
   CheckCircle,
+  Scan,
 } from "@phosphor-icons/react";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
@@ -102,464 +102,464 @@ const COPY: Record<
   }
 > = {
   en: {
-    heroLine1: "Your Health.",
-    heroLine2: "Unified.",
+    heroLine1: "Unified Records.",
+    heroLine2: "DHIS2 Ready.",
     heroBody:
-      "You can send money to anyone in seconds, yet in a medical emergency, doctors often don't know your blood group, genotype, or severe drug allergies. HealthPad puts your care story in one clear, trusted place for you and your family.",
-    primaryCta: "Create your passport",
-    secondaryCta: "Provider terminal",
-    stat1Val: "< 3s",
-    stat1Lbl: "Emergency lookup",
-    stat2Val: "2-Tier",
-    stat2Lbl: "PIN protection",
-    stat3Val: "100%",
-    stat3Lbl: "Yours to control",
-    tier1Btn: "Tier 1: Emergency",
-    tier2Btn: "Tier 2: Full History",
-    passportLabel: "Digital Passport",
-    sampleNote: "Sample profile · Live QR",
-    emergencyAlertTitle: "Emergency Alert:",
+      "Primary Healthcare Centres in Nigeria still rely on loose registers, misplaced folders, and manual end-of-month tallies. HealthPad pairs lifelong HP-XXXX-NG IDs and QR cards with human-verified AI paper digitization, offline sync, and automated monthly reporting.",
+    primaryCta: "Create patient passport",
+    secondaryCta: "Clinic & QR terminal",
+    stat1Val: "< 10s",
+    stat1Lbl: "Target folder lookup",
+    stat2Val: "Offline",
+    stat2Lbl: "Queue & auto-sync",
+    stat3Val: "₦0",
+    stat3Lbl: "Direct patient fee",
+    tier1Btn: "Tier 1: Check-In & ID",
+    tier2Btn: "Tier 2: Verified Timeline",
+    passportLabel: "PHCC Patient Passport",
+    sampleNote: "Sample record · QR & duplicate guard",
+    emergencyAlertTitle: "Allergy & Consent Flag:",
     emergencyAlertBody:
-      "Severe Penicillin allergy. Next of kin: +234 803 000 0000. Full history stays locked until PIN entry.",
-    historyTitle: "Verified Clinical History",
-    historyBadge: "PIN Unlocked",
+      "Recorded Penicillin reaction. NOK: +234 803 000 0000. Full multi-service history stays locked until authorized PIN/staff sign-off.",
+    historyTitle: "Unified Multi-Service Timeline",
+    historyBadge: "Clerk Verified",
     historyBody:
-      "• Malaria treated (Oct 2026) — FUOYE Health Centre\n• Last BP: 118/76 mmHg · No active prescriptions",
-    scanLogNote: "Every clinic or pharmacy scan alerts you right away.",
-    storyEyebrow: "Why We Built HealthPad",
-    storyTitle: "A sudden emergency shouldn't leave doctors guessing.",
+      "• ANC Visit #3 (Nov 2026) — Turaki A PHCC\n• Routine Immunisation & BP: 118/76 mmHg · Reconciled for monthly tally",
+    scanLogNote: "Every clinic scan and record sign-off logs consent and sync status.",
+    storyEyebrow: "Ground-Level PHCC Reality",
+    storyTitle: "Paper folders should never slow care or break reporting.",
     storyP1:
-      "Too many families face heartbreaking moments when a loved one arrives at the hospital and nobody has their medical notes handy. Even on regular clinic visits, people repeat tests or struggle to remember old prescriptions.",
+      "Across frontline PHCCs, misplaced folders, duplicate card numbers, and scattered ANC, immunisation, outpatient, and family planning registers force staff to reconstruct histories under pressure.",
     storyP2:
-      "HealthPad keeps your vital details ready when seconds matter, while keeping your full health story safe and easy to share whenever you visit a clinic or pharmacy.",
-    storyLink: "Read our story",
-    storyCardNote: "One scan gives emergency helpers life-saving details in under 3 seconds.",
-    africaEyebrow: "Caring Beyond One Clinic",
-    africaTitle: "Your health story travels with you—not locked in one drawer.",
+      "HealthPad keeps one lifelong identity per patient, digitizes legacy sheets with side-by-side staff verification, and reconciles monthly DHIS2 summaries automatically.",
+    storyLink: "Read the brief & architecture",
+    storyCardNote: "One QR scan brings up the patient record in seconds instead of shelf hunting.",
+    africaEyebrow: "Built For Real Clinic Workflows",
+    africaTitle: "Zero-disruption rollout without expensive hardware.",
     africaP1:
-      "Health records shouldn't stay stuck inside a single hospital or notebook when you move, visit family, or see a specialist in another city.",
+      "Clinics do not need to halt operations or retype years of legacy books overnight. Staff onboard new visits immediately while scanning active folders gradually.",
     africaP2:
-      "With HealthPad, you carry your health summary with you, and clinics or chemists can open what they need in a regular web browser without buying expensive machines.",
-    featuresEyebrow: "Everything HealthPad Can Do For You",
-    featuresTitle: "Everyday care tools made warm, clear, and easy to use.",
+      "Runs on standard Android phones, tablets, and clinic browsers with offline queuing—funded via B2B/B2G facility licensing, never billed to patients.",
+    featuresEyebrow: "Core PHCC Capabilities",
+    featuresTitle: "Practical tools for records clerks, nurses, and officers.",
     featuresSubtitle:
-      "From checking a drug pack at the chemist to getting ready before seeing a doctor, everything is written in plain language you can trust.",
-    f1Title: "Talk Before You Walk In",
+      "Designed strictly as an administrative records, digitization, and reporting assistant—never autonomous diagnosis or prescribing.",
+    f1Title: "Unified Multi-Service Timeline",
     f1Desc:
-      "Share how your body is feeling in plain words before your visit so the doctor gets a clear summary early.",
-    f2Title: "Chemist & Allergy Check",
+      "Keep antenatal care, family planning, routine immunisation, and outpatient visits together in one structured record.",
+    f2Title: "AI Paper Digitization + Sign-Off",
     f2Desc:
-      "Snap a picture of a medicine pack or prescription to spot possible allergy or medicine clashes before you take it.",
-    f3Title: "Plain-English Lab Notes",
+      "Photograph legacy cards or register pages and review AI-extracted fields side-by-side with the original image before saving.",
+    f3Title: "Duplicate Folder Detection",
     f3Desc:
-      "Take a photo of lab results or old paper notes and see what the numbers mean in simple, everyday words.",
-    f4Title: "Family Care & Live Alerts",
+      "Check names, phone numbers, ages, and prior visits at registration to catch spelling variants and prevent duplicate IDs.",
+    f4Title: "Family & Facility Alerts",
     f4Desc:
-      "Care for parents, children, or siblings from one account, with instant alerts whenever someone checks your card.",
-    svg1Title: "Instant Scan Alerts & Updates",
+      "Track household records, consent flags, and offline-to-cloud sync alerts across clinic desks.",
+    svg1Title: "Live Sync & Audit Trail",
     svg1Desc:
-      "Get notified immediately whenever a hospital, clinic, or pharmacy accesses your health passport.",
-    svg2Title: "Coverage & Care Passport Ready",
+      "Track queued offline captures, verification sign-offs, and record access events as connectivity returns.",
+    svg2Title: "QR Card & Offline Readiness",
     svg2Desc:
-      "Keep emergency vitals, allergies, and verified care details ready across clinics and pharmacies.",
-    checkerTitle: "Try Quick Medicine Safety Check",
-    checkerSub: "Tap a sample drug check to see how HealthPad warns you in plain words:",
-    checkSafeLabel: "Paracetamol 500mg",
-    checkRiskLabel: "Amoxicillin (Penicillin group)",
+      "Pair scannable HP-XXXX-NG cards with resilient local capture for rural and peri-urban clinics.",
+    checkerTitle: "Try Monthly Tally Reconciliation Check",
+    checkerSub: "Preview how HealthPad flags register mismatches before DHIS2 export:",
+    checkSafeLabel: "Reconciled (ANC + OPD)",
+    checkRiskLabel: "Mismatch Flagged",
     checkResultSafe:
-      "Safe match for Adebayo (O+, AS) with no clash against current notes. Always follow the right dose.",
+      "All 148 visit rows match daily service tallies with zero missing fields. Ready for DHIS2 summary export.",
     checkResultRisk:
-      "Careful! Adebayo has a recorded Penicillin allergy. Ask a doctor or pharmacist for a safe option first.",
-    sidesEyebrow: "Built For Real People & Care Teams",
-    sidesTitle: "Helpful for families at home and busy care workers.",
-    patientTitle: "For You & Your Family",
+      "Discrepancy detected: Immunisation register has 4 more entries than tally sheet. Review before submitting.",
+    sidesEyebrow: "Two Coordinated Views",
+    sidesTitle: "Built for both patient continuity and clinic reporting.",
+    patientTitle: "Patient Passport & Consent",
     patientDesc:
-      "Keep emergency details ready, turn paper notes into clean records, protect private history with a 4-digit PIN, and look after family members easily.",
-    patientCta: "Start your health passport",
-    providerTitle: "For Clinics, Chemists & Care Teams",
+      "Issue lifelong HP-XXXX-NG IDs, manage recorded allergy/NOK flags, protect full history with a 4-digit PIN, and support household care.",
+    patientCta: "Open patient onboarding",
+    providerTitle: "PHCC Desk, Digitization & DHIS2",
     providerDesc:
-      "Open the terminal in any browser, scan a QR code for urgent vitals, check allergy alerts quickly, and save clear care updates that sync right away.",
+      "Scan QR cards, run duplicate checks, verify AI-parsed register photos side-by-side, and export reconciled monthly summaries.",
     providerCta: "Open provider terminal",
-    privacyEyebrow: "Privacy & Trust First",
-    privacyTitle: "Fast help in emergencies. Strong lock on private records.",
+    privacyEyebrow: "NDPA & Clinical Guardrails",
+    privacyTitle: "Fast lookup at check-in. Strict guardrails on records.",
     privacyDesc:
-      "Your health details are deeply personal. Emergency responders see only what saves lives first, while your full history stays protected behind your 4-digit PIN.",
-    t1Title: "Tier 1 — Emergency Details",
-    t1Desc: "Blood group, genotype, serious allergies, and emergency contact ready fast.",
-    t2Title: "Tier 2 — Full Health History (4-Digit PIN)",
-    t2Desc: "Past treatments, lab results, and prescriptions open only with your PIN.",
-    privacyLink: "See how we protect your records",
-    ctaTitle: "Keep your health story safe and ready.",
-    ctaSub: "Free emergency passport for individuals. Clear care whenever you need it.",
-    ctaBtn: "Get started free",
+      "HealthPad does not diagnose or prescribe. Role-based access, explicit consent, and human-in-the-loop verification keep every record auditable.",
+    t1Title: "Tier 1 — Core ID & Safety Flags",
+    t1Desc: "HP-XXXX-NG ID, blood/genotype, recorded allergy alerts, and next-of-kin contact.",
+    t2Title: "Tier 2 — Verified Timeline (4-Digit PIN)",
+    t2Desc: "Full ANC, immunisation, lab notes, and staff-verified history gated by authorization.",
+    privacyLink: "Review privacy & NDPA controls",
+    ctaTitle: "Move from loose registers to verified reporting.",
+    ctaSub: "B2B/B2G licensing for clinics and health boards · ₦0 charged to patients.",
+    ctaBtn: "Start MVP walkthrough",
   },
   pcm: {
-    heroLine1: "Your Health.",
-    heroLine2: "One Place.",
+    heroLine1: "One Health Record.",
+    heroLine2: "DHIS2 Ready.",
     heroBody:
-      "You fit send money to anybody for three seconds, but if emergency happen, doctor no dey always know your blood group, genotype, or drug wey fit harm you. HealthPad put your health gist together for one safe place wey you get control.",
-    primaryCta: "Make your health card",
-    secondaryCta: "Clinic & chemist screen",
-    stat1Val: "< 3s",
-    stat1Lbl: "Quick emergency check",
-    stat2Val: "2-Step",
-    stat2Lbl: "PIN lock security",
-    stat3Val: "100%",
-    stat3Lbl: "Na you get am",
-    tier1Btn: "Level 1: Emergency",
-    tier2Btn: "Level 2: Full Gist",
-    passportLabel: "Health Passport",
-    sampleNote: "Sample person · Real QR",
-    emergencyAlertTitle: "Emergency Warning:",
+      "Plenty PHCC for Nigeria still dey use loose register, misplaced folder, and manual end-of-month tally. HealthPad give one HP-XXXX-NG ID and QR card, plus AI paper scan with human check, offline sync, and monthly report.",
+    primaryCta: "Make patient passport",
+    secondaryCta: "Clinic & QR screen",
+    stat1Val: "< 10s",
+    stat1Lbl: "Target folder search",
+    stat2Val: "Offline",
+    stat2Lbl: "Queue & auto-sync",
+    stat3Val: "₦0",
+    stat3Lbl: "No fee for patient",
+    tier1Btn: "Level 1: Check-In & ID",
+    tier2Btn: "Level 2: Verified History",
+    passportLabel: "PHCC Patient Passport",
+    sampleNote: "Sample record · QR & duplicate guard",
+    emergencyAlertTitle: "Allergy & Consent Flag:",
     emergencyAlertBody:
-      "Penicillin no good for am at all. Person to call: +234 803 000 0000. Full record lock until you put PIN.",
-    historyTitle: "Confirmed Health Gist",
-    historyBadge: "PIN Open",
+      "Penicillin reaction dey record. NOK: +234 803 000 0000. Full history lock until PIN and staff check.",
+    historyTitle: "Unified Multi-Service Timeline",
+    historyBadge: "Clerk Verified",
     historyBody:
-      "• Treat malaria (Oct 2026) — FUOYE Health Centre\n• Last BP: 118/76 mmHg · No active drug now",
-    scanLogNote: "Any time clinic or chemist scan am, alert go enter your phone sharp-sharp.",
-    storyEyebrow: "Why We Start HealthPad",
-    storyTitle: "Emergency no suppose turn to guessing game.",
+      "• ANC Visit #3 (Nov 2026) — Turaki A PHCC\n• Immunisation & BP: 118/76 mmHg · Ready for monthly tally",
+    scanLogNote: "Every scan and sign-off record consent and sync status.",
+    storyEyebrow: "Wetin Dey Happen For PHCC",
+    storyTitle: "Paper folder no suppose slow care or spoil report.",
     storyP1:
-      "Plenty families don suffer when person rush go hospital and nobody get correct medical info. Even normal clinic visit, people dey pay for same test again or forget drug name.",
+      "For clinic, if folder miss or card number double, nurse and clerk go waste time dey search shelf before treatment start.",
     storyP2:
-      "HealthPad keep your important health info ready when time dey tight, while keeping your full story safe for your hand.",
-    storyLink: "Read our story",
-    storyCardNote: "One scan show urgent health info under 3 seconds.",
-    africaEyebrow: "Care Wey Dey Move With You",
-    africaTitle: "Your health record no suppose lock inside one hospital drawer.",
+      "HealthPad keep one ID per patient, read old register photo with human sign-off, and balance monthly DHIS2 summary sharp-sharp.",
+    storyLink: "Read brief & setup",
+    storyCardNote: "One QR scan pull patient record quick instead of shelf hunting.",
+    africaEyebrow: "Built For Real Clinic Work",
+    africaTitle: "Start without stopping clinic or buying heavy machine.",
     africaP1:
-      "When you travel, visit family, or go another clinic, your health story suppose follow you cleanly without stress.",
+      "Clinic fit log new visit today while scanning old folder small-small as time allow.",
     africaP2:
-      "HealthPad dey for your hand, and hospital or chemist fit open am for normal browser without big machine.",
-    featuresEyebrow: "Wetin HealthPad Fit Do For You",
-    featuresTitle: "Simple health tools wey everybody fit understand.",
+      "E dey work for normal Android phone, tablet, and browser with offline queue—hospital/board license pay, no direct bill for patient.",
+    featuresEyebrow: "Main PHCC Tools",
+    featuresTitle: "Clear tools for record clerk, nurse, and officer.",
     featuresSubtitle:
-      "Whether you dey chemist go buy drug or dey prepare before doctor see you, everything dey clear without big grammar.",
-    f1Title: "Talk Before Doctor See You",
+      "Na record, scan, and reporting helper—e no dey diagnose or prescribe drug by itself.",
+    f1Title: "One Timeline For All Units",
     f1Desc:
-      "Yarn how your body dey before you enter consultation room so doctor go get clear summary ahead.",
-    f2Title: "Chemist & Allergy Check",
+      "Keep ANC, family planning, immunisation, and outpatient visit inside one clean record.",
+    f2Title: "AI Paper Scan + Sign-Off",
     f2Desc:
-      "Snap photo of medicine pack or prescription to check if e fit clash with allergy or another drug.",
-    f3Title: "Lab Result For Plain Words",
+      "Snap old card or register page, compare AI text side-by-side with photo, then approve.",
+    f3Title: "Duplicate Folder Check",
     f3Desc:
-      "Snap lab paper or old hospital note and see wetin the result mean in simple words wey no confuse person.",
-    f4Title: "Family Care & Instant Alert",
+      "Check name, phone, age, and old visit during registration so double ID no go form.",
+    f4Title: "Family & Clinic Alerts",
     f4Desc:
-      "Manage health card for mama, papa, pikin, or brother under one account, plus alert when person check am.",
-    svg1Title: "Sharp Scan Alert & Update",
+      "Track household record, consent flag, and sync alert across clinic desk.",
+    svg1Title: "Live Sync & Audit Trail",
     svg1Desc:
-      "See alert sharp-sharp any time hospital, clinic, or chemist scan your health card.",
-    svg2Title: "Health Card & Cover Ready",
+      "See offline queue, sign-off, and access log once network return.",
+    svg2Title: "QR Card & Offline Ready",
     svg2Desc:
-      "Keep emergency info, allergy, and verified record ready across clinics and chemists.",
-    checkerTitle: "Try Quick Drug Safety Check",
-    checkerSub: "Tap one sample below to see how HealthPad warn you in plain words:",
-    checkSafeLabel: "Paracetamol 500mg",
-    checkRiskLabel: "Amoxicillin (Penicillin family)",
+      "Match HP-XXXX-NG QR card with offline capture for rural and peri-urban clinic.",
+    checkerTitle: "Try Monthly Tally Check",
+    checkerSub: "See how HealthPad catch register mismatch before DHIS2 export:",
+    checkSafeLabel: "Balanced (ANC + OPD)",
+    checkRiskLabel: "Mismatch Flagged",
     checkResultSafe:
-      "E align well for Adebayo (O+, AS) with no clash for current note. Follow correct dosage.",
+      "All 148 visits match daily tally with no missing field. Ready for DHIS2 export.",
     checkResultRisk:
-      "Abeg hold on! Adebayo get Penicillin allergy for record. Ask doctor or pharmacist for safe option first.",
-    sidesEyebrow: "For Families & Care Workers",
-    sidesTitle: "E help people for house and e help busy clinics too.",
-    patientTitle: "For You & Your Family",
+      "Mismatch dey: Immunisation register pass tally sheet by 4. Check before submission.",
+    sidesEyebrow: "Two Joined Views",
+    sidesTitle: "For patient continuity and clinic reporting.",
+    patientTitle: "Patient Passport & Consent",
     patientDesc:
-      "Keep emergency info ready, turn paper note to digital record, lock private gist with 4-digit PIN, and care for family easily.",
-    patientCta: "Start your health passport",
-    providerTitle: "For Hospitals, Chemists & Care Teams",
+      "Give HP-XXXX-NG ID, keep allergy/NOK note, lock full history with 4-digit PIN, and support family.",
+    patientCta: "Open patient onboarding",
+    providerTitle: "PHCC Desk, Scan & DHIS2",
     providerDesc:
-      "Open terminal for any browser, scan QR code for sharp emergency info, see allergy alert, and save update wey sync quick.",
+      "Scan QR, run duplicate check, verify AI scan side-by-side, and export monthly summary.",
     providerCta: "Open provider terminal",
-    privacyEyebrow: "Privacy & Trust First",
-    privacyTitle: "Sharp help for emergency. Strong lock for private record.",
+    privacyEyebrow: "NDPA & Safety Guardrails",
+    privacyTitle: "Fast check-in. Strong lock on records.",
     privacyDesc:
-      "Your health gist na your private matter. Emergency helper see only wetin go save life quick, while full record stay locked with PIN.",
-    t1Title: "Level 1 — Emergency Info",
-    t1Desc: "Blood group, genotype, serious allergy, and emergency contact dey ready quick.",
-    t2Title: "Level 2 — Full Health History (4-Digit PIN)",
-    t2Desc: "Old treatment, lab result, and drug history open only when you allow with PIN.",
-    privacyLink: "See how we protect your record",
-    ctaTitle: "Keep your health story safe and ready.",
-    ctaSub: "Free emergency passport for individuals. Clear care whenever you need it.",
-    ctaBtn: "Get started free",
+      "HealthPad no dey diagnose. Role access, patient consent, and human check keep record clean.",
+    t1Title: "Level 1 — Core ID & Safety Flags",
+    t1Desc: "HP-XXXX-NG ID, blood/genotype, allergy note, and next-of-kin contact.",
+    t2Title: "Level 2 — Verified Timeline (4-Digit PIN)",
+    t2Desc: "ANC, immunisation, lab note, and verified history open with PIN.",
+    privacyLink: "See privacy & NDPA rules",
+    ctaTitle: "Move from loose register to verified report.",
+    ctaSub: "B2B/B2G licensing for clinic and health board · ₦0 for patient.",
+    ctaBtn: "Start MVP walkthrough",
   },
   yo: {
-    heroLine1: "Ìlera Rẹ.",
-    heroLine2: "Ní Ibì Kan.",
+    heroLine1: "Àkọsílẹ̀ Kan.",
+    heroLine2: "Múra Fún DHIS2.",
     heroBody:
-      "O lè fi owó ránṣẹ́ ní ìṣẹ́jú díẹ̀, ṣùgbọ́n nígbà pàjáwìrì ìlera, àwọn dókítà sábà máa ń fẹ́ mọ ẹ̀yà ẹ̀jẹ̀, genotype, tàbí oògùn tí kò dára fún ẹni náà kíákíá. HealthPad ń ṣe àkójọ ìtàn ìlera rẹ ní ọ̀nà tí ó rọrùn tí ó sì wà ní ààbò.",
-    primaryCta: "Ṣẹ̀dá ìwé ìlera rẹ",
-    secondaryCta: "Ojú-ìwé olùtọ́jú",
-    stat1Val: "< 3s",
-    stat1Lbl: "Àyẹ̀wò pàjáwìrì",
-    stat2Val: "2-Tier",
-    stat2Lbl: "Ààbò PIN",
-    stat3Val: "100%",
-    stat3Lbl: "Ìwọ ló ni àṣẹ",
-    tier1Btn: "Ìpele 1: Pàjáwìrì",
-    tier2Btn: "Ìpele 2: Ìtàn Kíkún",
-    passportLabel: "Ìwé Ìlera Oní-nọ́ńbà",
-    sampleNote: "Àpẹẹrẹ · QR Ìlera",
-    emergencyAlertTitle: "Ìkìlọ̀ Pàjáwìrì:",
+      "Àwọn ilé-ìwòsàn ìpìlẹ̀ (PHCC) ní Nàìjíríà ṣì ń lo ìwé àkọsílẹ̀ tí ó túká. HealthPad ń pèsè HP-XXXX-NG ID, QR card, ìṣàyẹ̀wò ìwé pẹ̀lú AI àti ìfọwọ́sí ènìyàn, offline sync, àti ìròyìn oṣooṣù.",
+    primaryCta: "Ṣẹ̀dá ìwé aláìsàn",
+    secondaryCta: "Ojú-ìwé ilé-ìwòsàn",
+    stat1Val: "< 10s",
+    stat1Lbl: "Àkókò àwárí",
+    stat2Val: "Offline",
+    stat2Lbl: "Sync aládàáṣe",
+    stat3Val: "₦0",
+    stat3Lbl: "Kò sí owó aláìsàn",
+    tier1Btn: "Ìpele 1: ID & Àyẹ̀wò",
+    tier2Btn: "Ìpele 2: Ìtàn Tí A Fọwọ́ Sí",
+    passportLabel: "Ìwé Ìlera PHCC",
+    sampleNote: "Àpẹẹrẹ · QR & àyẹ̀wò ìṣẹ̀dà-ẹ̀dà",
+    emergencyAlertTitle: "Àmì Allergy & Àṣẹ:",
     emergencyAlertBody:
-      "Ara rẹ̀ kò gba Penicillin rárá. Olùbánisọ̀rọ̀ pàjáwìrì: +234 803 000 0000. Ìtàn kíkún wà ní títìpa àfi tí a bá tẹ PIN.",
-    historyTitle: "Ìtàn Ìlera Tí A Fọwọ́ Sí",
-    historyBadge: "PIN Ṣí",
+      "Àkọsílẹ̀ Penicillin wà. Olùbánisọ̀rọ̀: +234 803 000 0000. Ìtàn kíkún wà ní títìpa títí a ó fi fọwọ́ sí.",
+    historyTitle: "Ìtàn Àpapọ̀ Àwọn Ẹ̀ka",
+    historyBadge: "Akọ̀wé Fọwọ́ Sí",
     historyBody:
-      "• Ìtọ́jú ibà (Oct 2026) — FUOYE Health Centre\n• BP tó kẹ́yìn: 118/76 mmHg · Kò sí oògùn míì lọ́wọ́",
-    scanLogNote: "Ìgbàkígbà tí ilé-ìwòsàn tàbí ilé-oògùn bá ṣàyẹ̀wò rẹ̀, ìfitónilétí yóò dé ọ̀dọ̀ rẹ lẹ́sẹ̀kẹsẹ̀.",
-    storyEyebrow: "Kí Ló Dá HealthPad SíLẹ̀",
-    storyTitle: "Ìṣẹ̀lẹ̀ pàjáwìrì kò gbọ́dọ̀ jẹ́ àmójúkúrò.",
+      "• ANC #3 (Nov 2026) — Turaki A PHCC\n• Immunisation & BP: 118/76 mmHg · Múra fún ìròyìn",
+    scanLogNote: "Ìgbàkígbà tí a bá ṣàyẹ̀wò, àṣẹ àti sync yóò wà ní àkọsílẹ̀.",
+    storyEyebrow: "Ipò Gidi Ní PHCC",
+    storyTitle: "Ìwé àkọsílẹ̀ kò gbọ́dọ̀ fa ìdádúró.",
     storyP1:
-      "Ọ̀pọ̀ ìdílé ló ti fara pa nígbà tí a gbé ẹni tí kò lè sọ̀rọ̀ lọ sí ilé-ìwòsàn tí a kò sì rí ìwé ìlera rẹ̀. Ní àwọn àkókò mìíràn, ènìyàn máa ń tún ìdánwò ṣe tàbí kí ó gbàgbé orúkọ oògùn.",
+      "Nígbà tí fáìlì bá sọnù tàbí tí nọ́ńbà bá pọ̀ méjì, ìtọ́jú ń fa ìdádúró àti àṣìṣe ìròyìn.",
     storyP2:
-      "HealthPad ń jẹ́ kí àlàyé pàtàkì wà ní àrọ́wọ́tó nígbà tí ìṣẹ́jú kọ̀ọ̀kan ṣe pàtàkì, nígbà tí ààbò rẹ̀ sì wà ní ipò gíga.",
-    storyLink: "Ka ìtàn wa",
-    storyCardNote: "Àyẹ̀wò QR kan ń fi àlàyé pàjáwìrì hàn láàárọ̀ ìṣẹ́jú àáyá mẹ́ta.",
-    africaEyebrow: "Ìtọ́jú Tí Ó Ń Bẹ̀ Pẹ̀lú Rẹ",
-    africaTitle: "Ìtàn ìlera rẹ kò gbọ́dọ̀ wà ní títìpa sínú àpótí ilé-ìwòsàn kan.",
+      "HealthPad ń pa ID kan mọ́ fún aláìsàn, ń yí ìwé àtijọ́ padà pẹ̀lú ìfọwọ́sí, tí ó sì ń ṣe àkójọ DHIS2.",
+    storyLink: "Ka àlàyé brief",
+    storyCardNote: "Àyẹ̀wò QR kan ń mú àkọsílẹ̀ wá láìní wíwá lórí selifu.",
+    africaEyebrow: "Fún Ìṣiṣẹ́ Ilé-Ìwòsàn Gidi",
+    africaTitle: "Ìbẹ̀rẹ̀ láìda ìtọ́jú dúró tàbí ra ẹ̀rọ ńlá.",
     africaP1:
-      "Bí o bá rìnrìn-àjò, ṣèbẹ̀wò sí ìdílé, tàbí lọ sí ilé-ìwòsàn míì, ìwé ìlera rẹ yẹ kí ó rọrùn láti lò.",
+      "Ilé-ìwòsàn lè bẹ̀rẹ̀ àkọsílẹ̀ tuntun lẹ́sẹ̀kẹsẹ̀ nígbà tí ó ń ṣàyẹ̀wò àwọn fáìlì àtijọ́.",
     africaP2:
-      "HealthPad wà pẹ̀lú rẹ, àwọn oníṣègùn àti alágbàṣe oògùn sì lè lò ó lórí ẹ̀rọ ayélujára láìní ẹ̀rọ ńlá.",
-    featuresEyebrow: "Ohun Tí HealthPad Lè Ṣe Fún Ọ",
-    featuresTitle: "Àwọn irinṣẹ́ ìlera ojoojúmọ́ tí ó rọrùn láti yé.",
+      "Ó ń ṣiṣẹ́ lórí Android, tablet, àti browser pẹ̀lú offline queue—ìwé-àṣẹ B2B/B2G ló ń san án.",
+    featuresEyebrow: "Àwọn Ohun Èlò PHCC",
+    featuresTitle: "Irinṣẹ́ fún akọ̀wé, nọ́ọ̀sì, àti òṣìṣẹ́ ìròyìn.",
     featuresSubtitle:
-      "Láti ṣàyẹ̀wò oògùn ní ilé-oògùn tàbí sọ bí ara ṣe rí kí o tó rí dókítà, gbogbo rẹ̀ wà ní èdè tí ó yé ni.",
-    f1Title: "Sọ Bí Ara Rẹ Ṣe Rí Kí O Tó Wọlé",
+      "Fún àkọsílẹ̀ àti ìròyìn nìkan—kì í ṣe fún ìwádìí àrùn tàbí fífúnni ní oògùn fúnra rẹ̀.",
+    f1Title: "Ìtàn Kan Fún Gbogbo Ẹ̀ka",
     f1Desc:
-      "Ṣàlàyé bí ara ṣe ń ṣe ọ́ ní èdè rọrùn kí dókítà tó bẹ̀rẹ̀ ìwádìí, kí ó lè rí àkójọ kíákíá.",
-    f2Title: "Àyẹ̀wò Oògùn & Ara Kíkà",
+      "Pa ANC, family planning, immunisation, àti outpatient pọ̀ sínú àkọsílẹ̀ kan.",
+    f2Title: "Ìṣàyẹ̀wò AI + Ìfọwọ́sí",
     f2Desc:
-      "Ya fòtò àpótí oògùn tàbí ìwé oògùn láti rí i bóyá ó lè fa ìṣòro pẹ̀lú ara rẹ tàbí oògùn míì.",
-    f3Title: "Ìtumọ̀ Èsì Ìdánwò Ní Èdè Rọrùn",
+      "Ya fòtò ìwé àtijọ́, fi wé àbájáde AI lẹ́gbẹ̀ẹ́ ara wọn, kí o tó fọwọ́ sí.",
+    f3Title: "Àyẹ̀wò Ìlọ́po-Méjì",
     f3Desc:
-      "Ya fòtò ìwé àbájáde ìdánwò tàbí ìwé àtijọ́ kí o rí ìtumọ̀ àwọn nọ́ńbà ní ọ̀nà tí ó yé ni.",
-    f4Title: "Ìtọ́jú Ìdílé & Ìfitónilétí Lẹ́sẹ̀kẹsẹ̀",
+      "Ṣàyẹ̀wò orúkọ, fídíò/fóònù, ọjọ́-orí, àti ìbẹ̀wò tẹ́lẹ̀ láti dènà ID méjì.",
+    f4Title: "Ìfitónilétí Ìdílé & Ilé-Ìwòsàn",
     f4Desc:
-      "Ṣàkóso ìlera àwọn òbí, ọmọ, tàbí ẹ̀gbọ́n/àbúrò lábẹ́ àkáǹtì kan pẹ̀lú ìfitónilétí nígbàkígbà.",
-    svg1Title: "Ìfitónilétí Àyẹ̀wò Lẹ́sẹ̀kẹsẹ̀",
+      "Tọ́pinpin àkọsílẹ̀ ìdílé, àṣẹ, àti ìfitónilétí sync ní tààrà.",
+    svg1Title: "Sync & Ìtọ́pinpin",
     svg1Desc:
-      "Gba ìfitónilétí nígbàkígbà tí ilé-ìwòsàn tàbí ilé-oògùn bá ṣàyẹ̀wò ìwé ìlera rẹ.",
-    svg2Title: "Ìwé Ìlera & Ààbò Múra Silẹ̀",
+      "Wo offline queue, ìfọwọ́sí, àti ìtàn wíwọlé nígbà tí nẹ́tíwọ́ọ̀kì bá padà.",
+    svg2Title: "QR Card & Offline",
     svg2Desc:
-      "Pa àlàyé pàjáwìrì, ara kíkà, àti àkọsílẹ̀ mọ́ káàkiri àwọn ilé-ìtọ́jú.",
-    checkerTitle: "Dán Àyẹ̀wò Ààbò Oògùn Wò",
-    checkerSub: "Tẹ ọ̀kan lára àpẹẹrẹ wọ̀nyí láti rí bí HealthPad ṣe ń kìlọ̀ ní èdè rọrùn:",
-    checkSafeLabel: "Paracetamol 500mg",
-    checkRiskLabel: "Amoxicillin (Ẹgbẹ́ Penicillin)",
+      "So HP-XXXX-NG QR card pọ̀ mọ́ ìkójọpọ̀ offline fún àwọn agbègbè.",
+    checkerTitle: "Dán Àyẹ̀wò Tally Oṣooṣù Wò",
+    checkerSub: "Wo bí HealthPad ṣe ń ṣàwárí ìyàtọ̀ kí ó tó lọ sí DHIS2:",
+    checkSafeLabel: "Bámu (ANC + OPD)",
+    checkRiskLabel: "Ìyàtọ̀ Wà",
     checkResultSafe:
-      "Ó bamu pẹ̀lú Adebayo (O+, AS) láìsí ìtakora lórí àkọsílẹ̀ rẹ̀. Tẹ̀lé ìwọ̀n oògùn tí a yà sọ́tọ̀.",
+      "Gbogbo 148 visits bá tally ojoojúmọ́ mu. Ó ṣetán fún DHIS2.",
     checkResultRisk:
-      "Kíyèsára! Adebayo ní àkọsílẹ̀ pé ara rẹ̀ kò gba Penicillin. Béèrè lọ́wọ́ dókítà tàbí onímọ̀ oògùn fún yíyàn tí ó dára.",
-    sidesEyebrow: "Fún Ìdílé Àti Àwọn Olùtọ́jú Ìlera",
-    sidesTitle: "Ó wúlò fún ìdílé nílé àti àwọn òṣìṣẹ́ ìlera.",
-    patientTitle: "Fún Ìwọ Àti Ìdílé Rẹ",
+      "Ìyàtọ̀ wà: Immunisation pọ̀ ju tally sheet lọ ní 4. Ṣàyẹ̀wò ṣáájú fífi ránṣẹ́.",
+    sidesEyebrow: "Ojú-Ìwò Méjì Tí Ó Ṣiṣẹ́ Pọ̀",
+    sidesTitle: "Fún ìtọ́jú aláìsàn àti ìròyìn ilé-ìwòsàn.",
+    patientTitle: "Ìwé Aláìsàn & Àṣẹ",
     patientDesc:
-      "Pa àlàyé pàjáwìrì mọ́, yí ìwé sí àkọsílẹ̀ orí ẹ̀rọ, dáàbò bo ìtàn rẹ pẹ̀lú PIN oní-nọ́ńbà mẹ́rin, kí o sì tọ́jú ìdílé.",
-    patientCta: "Bẹ̀rẹ̀ ìwé ìlera rẹ",
-    providerTitle: "Fún Ilé-Ìwòsàn, Ilé-Oògùn & Ẹgbẹ́ Ìtọ́jú",
+      "Pèsè HP-XXXX-NG ID, pa allergy/NOK mọ́, dáàbò bo ìtàn pẹ̀lú PIN, kí o sì ṣe àtìlẹ́yìn fún ìdílé.",
+    patientCta: "Ṣí ìbẹ̀rẹ̀ aláìsàn",
+    providerTitle: "Desk PHCC, Scan & DHIS2",
     providerDesc:
-      "Ṣí ojú-ìwé náà lórí ẹ̀rọ ayélujára, ṣàyẹ̀wò koodu QR fún àlàyé pàjáwìrì, rí ìkìlọ̀ oògùn, kí o sì fi àkọsílẹ̀ pamọ́.",
+      "Ṣàyẹ̀wò QR, ṣe àyẹ̀wò ìlọ́po-méjì, fọwọ́ sí AI scan, kí o sì ṣe àkójọ oṣooṣù.",
     providerCta: "Ṣí ojú-ìwé olùtọ́jú",
-    privacyEyebrow: "Ààbò & Ìgbẹ̀kẹ̀lé Kọ́kọ́",
-    privacyTitle: "Ìrànlọ́wọ́ kíákíá ní pàjáwìrì. Ààbò gíga fún ìtàn ìkọ̀kọ̀.",
+    privacyEyebrow: "Ààbò NDPA & Ìṣàkóso",
+    privacyTitle: "Àwárí kíákíá. Ààbò tó pọ̀ fún àkọsílẹ̀.",
     privacyDesc:
-      "Ìtàn ìlera rẹ jẹ́ ohun ìkọ̀kọ̀ pàtàkì. Àwọn olùrànlọ́wọ́ pàjáwìrì ń rí ohun tí ó ń gba ẹ̀mí là nìkan títí a ó fi tẹ PIN rẹ.",
-    t1Title: "Ìpele 1 — Àlàyé Pàjáwìrì",
-    t1Desc: "Ẹ̀yà ẹ̀jẹ̀, genotype, oògùn tí kò dára fún ẹni, àti olùbánisọ̀rọ̀ pàjáwìrì wà ní àrọ́wọ́tó.",
-    t2Title: "Ìpele 2 — Ìtàn Ìlera Kíkún (PIN Oní-nọ́ńbà 4)",
-    t2Desc: "Ìtọ́jú àtijọ́, èsì ìdánwò, àti oògùn ń ṣí nígbà tí o bá fọwọ́ sí pẹ̀lú PIN rẹ.",
-    privacyLink: "Wo bí a ṣe ń dáàbò bo àkọsílẹ̀ rẹ",
-    ctaTitle: "Jẹ́ kí ìtàn ìlera rẹ wà ní ààbò àti ní àrọ́wọ́tó.",
-    ctaSub: "Ìwé ìlera pàjáwìrì ọ̀fẹ́ fún ẹnìkọ̀ọ̀kan. Ìtọ́jú tí ó ṣe kedere nígbàkígbà.",
-    ctaBtn: "Bẹ̀rẹ̀ lọ́fẹ̀ẹ́",
+      "HealthPad kì í ṣe àyẹ̀wò àrùn. Àṣẹ iṣẹ́, ìfọwọ́sí aláìsàn, àti ìdánilójú ènìyàn wà ní ipò.",
+    t1Title: "Ìpele 1 — ID & Àmì Ààbò",
+    t1Desc: "HP-XXXX-NG ID, ẹ̀yà ẹ̀jẹ̀/genotype, allergy, àti olùbánisọ̀rọ̀.",
+    t2Title: "Ìpele 2 — Ìtàn Tí A Fọwọ́ Sí (PIN 4)",
+    t2Desc: "ANC, immunisation, lab, àti ìtàn tí a fọwọ́ sí pẹ̀lú PIN.",
+    privacyLink: "Wo ìlànà NDPA",
+    ctaTitle: "Láti ìwé tí ó túká sí ìròyìn tí ó péye.",
+    ctaSub: "Ìwé-àṣẹ B2B/B2G fún ilé-ìwòsàn · ₦0 fún aláìsàn.",
+    ctaBtn: "Bẹ̀rẹ̀ ìwòran MVP",
   },
   ig: {
-    heroLine1: "Ahụ Ike Gị.",
-    heroLine2: "N'otu Ebe.",
+    heroLine1: "Ndekọ Otu.",
+    heroLine2: "Njikere DHIS2.",
     heroBody:
-      "Ị nwere ike izipu ego n'ime sekọnd ole na ole, ma n'oge ihe mberede ahụike, ndị dọkịta anaghị amakarị otu ọbara gị, genotype, ma ọ bụ ọgwụ nwere ike imerụ gị ahụ ngwa ngwa. HealthPad na-edobe akụkọ ahụike gị n'otu ebe dị mma nke ị na-achịkwa.",
-    primaryCta: "Mepụta paspọtụ ahụike gị",
-    secondaryCta: "Ọ́dụ̀ ndị ọrụ ahụike",
-    stat1Val: "< 3s",
-    stat1Lbl: "Nyocha ihe mberede",
-    stat2Val: "2-Tier",
-    stat2Lbl: "Nchebe PIN",
-    stat3Val: "100%",
-    stat3Lbl: "Ọ bụ nke gị",
-    tier1Btn: "Ọkwa 1: Ihe Mberede",
-    tier2Btn: "Ọkwa 2: Akụkọ Zuru Ezu",
-    passportLabel: "Paspọtụ Ahụike",
-    sampleNote: "Ọmụmaatụ · QR Dị Ndụ",
-    emergencyAlertTitle: "Ịdọ Aka Ná Ntị Mberede:",
+      "Ụlọ ọgwụ PHCC na Naịjirịa ka na-eji akwụkwọ ndekọ gbasasịrị. HealthPad na-enye HP-XXXX-NG ID, kaadị QR, nyocha akwụkwọ AI na nkwado mmadụ, offline sync, na akụkọ ọnwa.",
+    primaryCta: "Mepụta paspọtụ onye ọrịa",
+    secondaryCta: "Ọ́dụ̀ ụlọ ọgwụ & QR",
+    stat1Val: "< 10s",
+    stat1Lbl: "Nchọta faịlụ",
+    stat2Val: "Offline",
+    stat2Lbl: "Sync akpaaka",
+    stat3Val: "₦0",
+    stat3Lbl: "Enweghị ụgwọ ọrịa",
+    tier1Btn: "Ọkwa 1: ID & Nlele",
+    tier2Btn: "Ọkwa 2: Akụkọ Ekwadoro",
+    passportLabel: "Paspọtụ PHCC",
+    sampleNote: "Ọmụmaatụ · QR & nlele mpụta abụọ",
+    emergencyAlertTitle: "Ọkwa Allergy & Nkwado:",
     emergencyAlertBody:
-      "Ọgwụ Penicillin adịghị mma maka ya ma ọlị. Onye a ga-akpọ: +234 803 000 0000. Akụkọ zuru ezu ga-anọ na mkpọchi ruo mgbe etinyere PIN.",
-    historyTitle: "Akụkọ Ahụike Ekwadoro",
-    historyBadge: "PIN Meghere",
+      "Ndekọ Penicillin dị. Onye mberede: +234 803 000 0000. Akụkọ zuru ezu ga-anọ na mkpọchi ruo nkwado.",
+    historyTitle: "Usoro Oge Ọrụ Niile",
+    historyBadge: "Odeakwụkwọ Kwadoro",
     historyBody:
-      "• A gwọrọ ịba (Oct 2026) — FUOYE Health Centre\n• BP ikpeazụ: 118/76 mmHg · Enweghị ọgwụ ọzọ ugbu a",
-    scanLogNote: "Mgbe ọ bụla ụlọ ọgwụ ma ọ bụ ụlọ ahịa ọgwụ nyochara ya, ị ga-ahụ ọkwa ozugbo.",
-    storyEyebrow: "Ihe Mere E Ji Kee HealthPad",
-    storyTitle: "Ihe mberede ekwesịghị ịghọ ịkọ nkọ.",
+      "• ANC #3 (Nov 2026) — Turaki A PHCC\n• Immunisation & BP: 118/76 mmHg · Njikere maka tally",
+    scanLogNote: "Nyocha ọ bụla na-edekọ nkwado na ọnọdụ sync.",
+    storyEyebrow: "Ọnọdụ PHCC N'ezie",
+    storyTitle: "Akwụkwọ ekwesịghị igbu oge nlekọta ma ọ bụ akụkọ.",
     storyP1:
-      "Ọtụtụ ezinụlọ echewo nsogbu mgbe a kpọgara onye na-enweghị ike ikwu okwu n'ụlọ ọgwụ na-enweghị akwụkwọ ahụike ya. Mgbe ụfọdụ, ndị mmadụ na-emegharị ule ma ọ bụ chefuo aha ọgwụ.",
+      "Mgbe faịlị furu efu ma ọ bụ nọmba abụọ pụtara, ndị ọrụ na-efu oge tupu ọgwụgwọ amalite.",
     storyP2:
-      "HealthPad na-eme ka ozi dị mkpa dị njikere mgbe sekọnd ọ bụla dị oké ọnụ, ka akụkọ gị niile wee dị n'aka gị n'udo.",
-    storyLink: "Gụọ akụkọ anyị",
-    storyCardNote: "Otu nyocha QR na-egosi ozi mberede n'ihe na-erughị sekọnd atọ.",
-    africaEyebrow: "Nlekọta Na-Eso Gị Aga",
-    africaTitle: "Akụkọ ahụike gị ekwesịghị ịnọ na mkpọchi n'otu ụlọ ọgwụ.",
+      "HealthPad na-edobe otu ID maka onye ọrịa, na-enyocha akwụkwọ ochie na nkwado mmadụ, ma na-edozi DHIS2.",
+    storyLink: "Gụọ brief & nhazi",
+    storyCardNote: "Otu nyocha QR na-ewepụta ndekọ ngwa ngwa.",
+    africaEyebrow: "Maka Ọrụ Ụlọ Ọgwụ N'ezie",
+    africaTitle: "Malite na-akwụsịghị ọrụ ma ọ bụ ịzụta nnukwu ígwè.",
     africaP1:
-      "Mgbe ị gara njem, leta ezinụlọ, ma ọ bụ gaa dọkịta ọzọ, akụkọ ahụike gị kwesịrị ịdị mfe iji.",
+      "Ụlọ ọgwụ nwere ike ịdebanye nleta ọhụrụ ozugbo ka a na-enyocha akwụkwọ ochie.",
     africaP2:
-      "HealthPad dị n'aka gị, ndị dọkịta na ndị na-ere ọgwụ nwekwara ike iji ya na braụza nkịtị na-achọghị nnukwu ngwaọrụ.",
-    featuresEyebrow: "Ihe Niile HealthPad Nwere Ike Imeere Gị",
-    featuresTitle: "Ngwa ahụike kwa ụbọchị dị mfe nghọta.",
+      "Ọ na-arụ ọrụ na Android, tablet, na braụza nwere offline queue—B2B/B2G na-akwụ ụgwọ.",
+    featuresEyebrow: "Ngwa PHCC Dị Mkpa",
+    featuresTitle: "Ngwa doro anya maka ndị odeakwụkwọ na ndị nọọsụ.",
     featuresSubtitle:
-      "Site n'inyocha ọgwụ na ụlọ ahịa ọgwụ ruo n'ịkọwa ka ahụ dị gị tupu ị hụ dọkịta, ihe niile dị n'asụsụ doro anya.",
-    f1Title: "Kwuo Ka Ahụ Dị Gị Tupu Ị Hụ Dọkịta",
+      "Maka ndekọ na akụkọ naanị—ọ bụghị nchọpụta ọrịa ma ọ bụ inye ọgwụ n'onwe ya.",
+    f1Title: "Otu Usoro Oge Maka Ụlọ Ọrụ Niile",
     f1Desc:
-      "Kọwaa ka ahụ dị gị n'okwu mfe tupu oge nleta gị ka dọkịta wee nweta nchịkọta doro anya n'oge.",
-    f2Title: "Nyocha Ọgwụ & Ihe Na-adịghị Mma N'ahụ",
+      "Debe ANC, family planning, immunisation, na outpatient n'otu ndekọ.",
+    f2Title: "Nyocha Akwụkwọ AI + Nkwado",
     f2Desc:
-      "See foto akpa ọgwụ ma ọ bụ akwụkwọ ndenye ọgwụ ka ị chọpụta ma ọ nwere ike imekọrịta ọjọọ tupu ịṅụ ya.",
-    f3Title: "Nkọwa Nsonaazụ Ule N'okwu Mfe",
+      "See foto akwụkwọ ochie, tụnyere ederede AI n'akụkụ foto, wee kwado.",
+    f3Title: "Nchọpụta Faịlụ Abụọ",
     f3Desc:
-      "See foto nsonaazụ ule ụlọ nyocha ma ọ bụ akwụkwọ ochie ka ị ghọta ihe ọnụọgụ pụtara n'ụzọ doro anya.",
-    f4Title: "Nlekọta Ezinụlọ & Ọkwa Ozuzo",
+      "Lelee aha, ekwentị, afọ, na nleta gara aga iji gbochie ID abụọ.",
+    f4Title: "Ọkwa Ezinụlọ & Ụlọ Ọgwụ",
     f4Desc:
-      "Lelee ahụike nne na nna, ụmụaka, ma ọ bụ ụmụnne n'otu akaụntụ, jikwaa ọkwa mgbe onye ọ bụla nyochara kaadị gị.",
-    svg1Title: "Ọkwa Nyocha Ozuzo",
+      "Soro ndekọ ezinụlọ, nkwado, na ọkwa sync ozugbo.",
+    svg1Title: "Sync & Ndekọ Nyocha",
     svg1Desc:
-      "Nweta ọkwa ozugbo mgbe ụlọ ọgwụ ma ọ bụ ụlọ ahịa ọgwụ nyochara paspọtụ ahụike gị.",
-    svg2Title: "Paspọtụ & Nchebe Dị Njikere",
+      "Hụ offline queue, nkwado, na ndekọ mgbe netwọk laghachiri.",
+    svg2Title: "Kaadị QR & Offline",
     svg2Desc:
-      "Debe ozi mberede, ihe na-adịghị mma n'ahụ, na ndekọ kwadoro n'ofe ụlọ ọgwụ.",
-    checkerTitle: "Nwalee Nyocha Nchebe Ọgwụ Ngwa Ngwa",
-    checkerSub: "Pịa otu ọmụmaatụ dị n'okpuru ka ị hụ ka HealthPad si adọ aka ná ntị n'okwu mfe:",
-    checkSafeLabel: "Paracetamol 500mg",
-    checkRiskLabel: "Amoxicillin (Otu Penicillin)",
+      "Jikọta kaadị QR HP-XXXX-NG na njide offline maka obodo.",
+    checkerTitle: "Nwalee Nlele Tally Kwa Ọnwa",
+    checkerSub: "Lee ka HealthPad si achọpụta ndakọrịtaghị tupu DHIS2:",
+    checkSafeLabel: "Kwekọrọ (ANC + OPD)",
+    checkRiskLabel: "Enwere Ndakọrịtaghị",
     checkResultSafe:
-      "Ọ dabara nke ọma maka Adebayo (O+, AS) na-enweghị nsogbu na ndetu dị ugbu a. Soro usoro ọgwụ kwesịrị ekwesị.",
+      "Nleta 148 niile kwekọrọ na tally kwa ụbọchị. Njikere maka DHIS2.",
     checkResultRisk:
-      "Kpachara anya! Adebayo nwere ndekọ na ọgwụ Penicillin adịghị mma n'ahụ ya. Jụọ dọkịta ma ọ bụ onye na-ahụ maka ọgwụ maka nhọrọ dị mma.",
-    sidesEyebrow: "Maka Ezinụlọ Na Ndị Nlekọta Ahụike",
-    sidesTitle: "Na-enyere ezinụlọ n'ụlọ na ndị ọrụ ahụike aka.",
-    patientTitle: "Maka Gị Na Ezinụlọ Gị",
+      "Ndakọrịtaghị dị: Immunisation karịrị tally sheet site na 4. Lelee tupu izipu.",
+    sidesEyebrow: "Ụzọ Abụọ Jikọrọ Ọnụ",
+    sidesTitle: "Maka ọganihu onye ọrịa na akụkọ ụlọ ọgwụ.",
+    patientTitle: "Paspọtụ Onye Ọrịa & Nkwado",
     patientDesc:
-      "Debe ozi mberede njikere, gbanwee akwụkwọ ka ọ bụrụ ndekọ dijitalụ, kpọchie akụkọ nzuzo site na PIN ọnụọgụ anọ, lekọtakwa ezinụlọ.",
-    patientCta: "Malite paspọtụ ahụike gị",
-    providerTitle: "Maka Ụlọ Ọgwụ, Ndị Chemist & Ndị Nlekọta",
+      "Nye HP-XXXX-NG ID, debe allergy/NOK, kpọchie akụkọ na PIN, kwado ezinụlọ.",
+    patientCta: "Mepee mmalite onye ọrịa",
+    providerTitle: "Desk PHCC, Nyocha & DHIS2",
     providerDesc:
-      "Meghee ọ́dụ̀ na braụza ọ bụla, nyochaa koodu QR maka ozi mberede ngwa ngwa, hụ ịdọ aka ná ntị ọgwụ, ma chekwaa mmelite ozugbo.",
-    providerCta: "Meghee ọ́dụ̀ ndị ọrụ ahụike",
-    privacyEyebrow: "Nzuzo & Ntụkwasị Obi Mbụ",
-    privacyTitle: "Enyemaka ngwa ngwa na mberede. Nchebe siri ike maka akụkọ nzuzo.",
+      "Nyochaa QR, mee nlele mpụta abụọ, kwado AI scan, zipụ nchịkọta ọnwa.",
+    providerCta: "Mepee ọ́dụ̀ ndị ọrụ ahụike",
+    privacyEyebrow: "Nchebe NDPA & Nlekọta",
+    privacyTitle: "Nchọta ngwa ngwa. Nchebe siri ike maka ndekọ.",
     privacyDesc:
-      "Ozi ahụike gị bụ nke gị. Ndị enyemaka mberede na-ahụ naanị ihe na-azọpụta ndụ ngwa ngwa ruo mgbe etinyere PIN gị.",
-    t1Title: "Ọkwa 1 — Ozi Ihe Mberede",
-    t1Desc: "Otu ọbara, genotype, ihe na-adịghị mma n'ahụ, na onye mberede dị njikere ngwa ngwa.",
-    t2Title: "Ọkwa 2 — Akụkọ Ahụike Zuru Ezu (PIN 4-Digit)",
-    t2Desc: "Ọgwụgwọ gara aga, nsonaazụ ule, na ndenye ọgwụ na-emeghe naanị site na PIN gị.",
-    privacyLink: "Lee ka anyị si echebe ndekọ gị",
-    ctaTitle: "Debe akụkọ ahụike gị n'udo na njikere.",
-    ctaSub: "Paspọtụ mberede n'efu maka ndị mmadụ. Nlekọta doro anya mgbe ọ bụla ị chọrọ ya.",
-    ctaBtn: "Malite n'efu",
+      "HealthPad anaghị achọpụta ọrịa. Ọrụ, nkwado, na nlele mmadụ na-echebe ndekọ.",
+    t1Title: "Ọkwa 1 — ID & Ọkwa Nchekwa",
+    t1Desc: "HP-XXXX-NG ID, otu ọbara/genotype, allergy, na onye mberede.",
+    t2Title: "Ọkwa 2 — Akụkọ Ekwadoro (PIN 4)",
+    t2Desc: "ANC, immunisation, lab, na akụkọ ekwadoro na PIN.",
+    privacyLink: "Hụ iwu NDPA",
+    ctaTitle: "Site na akwụkwọ gbasasịrị gaa na akụkọ kwadoro.",
+    ctaSub: "Ikike B2B/B2G maka ụlọ ọgwụ · ₦0 maka onye ọrịa.",
+    ctaBtn: "Malite njem MVP",
   },
   ha: {
-    heroLine1: "Lafiyarka.",
-    heroLine2: "A Wuri Ɗaya.",
+    heroLine1: "Bayani Guda.",
+    heroLine2: "A Shirye Don DHIS2.",
     heroBody:
-      "Kuna iya tura kuɗi cikin daƙiƙa kaɗan, amma a lokacin gaggawa ta rashin lafiya, likitoci kan rasa sanin rukunin jini, genotype, ko magungunan da ke cutar da mutum da sauri. HealthPad na tattara bayanan lafiyarka a wuri ɗaya amintacce da kake da iko a kai.",
-    primaryCta: "Yi katin lafiyarka",
-    secondaryCta: "Shafin ma'aikatan lafiya",
-    stat1Val: "< 3s",
-    stat1Lbl: "Duba gaggawa",
-    stat2Val: "2-Tier",
-    stat2Lbl: "Kariyar PIN",
-    stat3Val: "100%",
-    stat3Lbl: "Naka ne kai kaɗai",
-    tier1Btn: "Mataki 1: Gaggawa",
-    tier2Btn: "Mataki 2: Cikakken Tarihin Lafiya",
-    passportLabel: "Katin Lafiya na Zamani",
-    sampleNote: "Misali · QR Mai Aiki",
-    emergencyAlertTitle: "Gargaɗin Gaggawa:",
+      "Cibiyoyin lafiya na PHCC a Najeriya na amfani da rajistar takarda mai watsewa. HealthPad na bayar da HP-XXXX-NG ID, katin QR, duba takarda da AI tare da tabbatarwar mutum, offline sync, da rahoton wata-wata.",
+    primaryCta: "Yi katin mara lafiya",
+    secondaryCta: "Shafin asibiti & QR",
+    stat1Val: "< 10s",
+    stat1Lbl: "Lokacin bincike",
+    stat2Val: "Offline",
+    stat2Lbl: "Sync kai tsaye",
+    stat3Val: "₦0",
+    stat3Lbl: "Babu kuɗi ga mara lafiya",
+    tier1Btn: "Mataki 1: ID & Duba",
+    tier2Btn: "Mataki 2: Tarihin Tabbatarwa",
+    passportLabel: "Katin PHCC",
+    sampleNote: "Misali · QR & duba kwafi",
+    emergencyAlertTitle: "Alamar Allergy & Yarda:",
     emergencyAlertBody:
-      "Maganin Penicillin ba ya yi masa daɗi kwata-kwata. Wanda za a kira: +234 803 000 0000. Cikakken bayani a rufe yake sai an sa PIN.",
-    historyTitle: "Tarihin Lafiya da Aka Tabbatar",
-    historyBadge: "An Buɗe PIN",
+      "Akwai bayanin Penicillin. Wanda za a kira: +234 803 000 0000. Cikakken tarihi a rufe yake sai an tabbatar.",
+    historyTitle: "Jerin Kulawa Na Sashe",
+    historyBadge: "Magatakarda Ya Tabbatar",
     historyBody:
-      "• An yi maganin zazzabin cizon sauro (Oct 2026) — FUOYE Health Centre\n• BP na ƙarshe: 118/76 mmHg · Babu wani magani a yanzu",
-    scanLogNote: "A duk lokacin da asibiti ko shagon magani ya duba katinka, za ka sami sanarwa nan take.",
-    storyEyebrow: "Dalilin Da Ya Sa Muka Gina HealthPad",
-    storyTitle: "Gaggawa bai kamata ta zama kintace ba.",
+      "• ANC #3 (Nov 2026) — Turaki A PHCC\n• Immunisation & BP: 118/76 mmHg · A shirye don tally",
+    scanLogNote: "Kowane dubawa na rubuta yarda da matsayin sync.",
+    storyEyebrow: "Gaskiyar PHCC",
+    storyTitle: "Takarda bai kamata ta jinkirta kulawa ko rahoto ba.",
     storyP1:
-      "Iyalai da dama na shiga damuwa idan an kawo mara lafiya asibiti ba tare da takardun lafiyarsa ba. A wasu lokutan kuma mutane na maimaita gwaji ko mantawa da sunan magani.",
+      "Idan fayil ya ɓace ko lamba ta yi kwafi, ma'aikata na ɓata lokaci kafin jiyya ta fara.",
     storyP2:
-      "HealthPad na sa muhimman bayanai su kasance a shirye sa'ad da kowane daƙiƙa ke da daraja, yayin da cikakken bayanin lafiyarka ke cikin aminci.",
-    storyLink: "Karanta labarinmu",
-    storyCardNote: "Duba QR ɗaya na nuna bayanan gaggawa cikin ƙasa da daƙiƙa 3.",
-    africaEyebrow: "Kulawa Mai Tafiya Tare Da Kai",
-    africaTitle: "Tarihin lafiyarka bai kamata ya makale a ɗakin ajiye takardu ɗaya ba.",
+      "HealthPad na kiyaye ID ɗaya ga kowane mara lafiya, yana tantance takardu da tabbatarwa, kuma yana daidaita DHIS2.",
+    storyLink: "Karanta brief & tsari",
+    storyCardNote: "Duba QR ɗaya na kawo bayani cikin sauri ba tare da binciken shiryayye ba.",
+    africaEyebrow: "Don Aikin Asibiti Na Gaske",
+    africaTitle: "Fara ba tare da tsayar da asibiti ko tsadar na'ura ba.",
     africaP1:
-      "Idan ka yi tafiya, ka ziyarci dangi, ko ka je wani asibiti, ya kamata bayanan lafiyarka su kasance cikin sauƙi.",
+      "Asibiti na iya fara rajistar sabbin ziyara nan take yayin da ake duba tsofaffin takardu.",
     africaP2:
-      "HealthPad na hannunka, kuma likitoci ko masu sayar da magani na iya buɗe shi a burauza na yau da kullum ba tare da tsadar kayan aiki ba.",
-    featuresEyebrow: "Abin Da HealthPad Zai Iya Yi Maka",
-    featuresTitle: "Kayan aikin lafiya na yau da kullum cikin sauƙi da fahimta.",
+      "Yana aiki akan Android, tablet, da burauza tare da offline queue—lasisin B2B/B2G ke biya.",
+    featuresEyebrow: "Kayan Aikin PHCC",
+    featuresTitle: "Kayan aiki masu sauƙi ga magatakarda da nas.",
     featuresSubtitle:
-      "Daga duba magani a shagon chemist zuwa bayyana yadda jikinka yake kafin ganawa da likita, komai a bayyane yake.",
-    f1Title: "Yi Bayani Kafin Ganawa Da Likita",
+      "Don adana bayani da rahoto kaɗai—ba don gano cuta ko rubuta magani da kansa ba.",
+    f1Title: "Tarihi Guda Ga Dukkan Sashe",
     f1Desc:
-      "Faɗi yadda jikinka yake cikin kalmomi masu sauƙi kafin zuwanka domin likita ya sami taƙaitaccen bayani da wuri.",
-    f2Title: "Duba Magani & Rashin Jituwar Jiki",
+      "Haɗa ANC, family planning, immunisation, da outpatient a bayani ɗaya.",
+    f2Title: "Duba Takarda Da AI + Tabbatarwa",
     f2Desc:
-      "Ɗauki hoton kwalin magani ko takardar rubutun likita don ganin ko akwai haɗari tare da sauran magunguna ko jikinka.",
-    f3Title: "Fassarar Sakamakon Gwaji Cikin Sauƙi",
+      "Ɗauki hoton tsohuwar takarda, kwatanta rubutun AI da hoton, sannan ka amince.",
+    f3Title: "Gano Kwafin Fayil",
     f3Desc:
-      "Ɗauki hoton takardar gwaji ko tsoffin bayanan asibiti don gane ma'anar lambobin cikin harshe mai sauƙi.",
-    f4Title: "Kula Da Iyali & Sanarwa Nan Take",
+      "Duba suna, waya, shekaru, da ziyarar da ta gabata don hana ID biyu.",
+    f4Title: "Sanarwar Iyali & Asibiti",
     f4Desc:
-      "Kula da lafiyar iyaye, yara, ko 'yan'uwa a ƙarƙashin asusu ɗaya tare da sanarwa idan an duba katinka.",
-    svg1Title: "Sanarwar Duba Nan Take",
+      "Bi diddigin bayanan iyali, yarda, da sanarwar sync kai tsaye.",
+    svg1Title: "Sync & Diddigin Duba",
     svg1Desc:
-      "Karɓi sanarwa nan take idan asibiti ko shagon magani ya duba katin lafiyarka.",
-    svg2Title: "Katin Lafiya & Kariya A Shirye",
+      "Ga offline queue, tabbatarwa, da rajistar shiga idan intanet ya dawo.",
+    svg2Title: "Katin QR & Offline",
     svg2Desc:
-      "Ajiye bayanan gaggawa, rashin jituwar jiki, da ingantattun bayanai a ko'ina.",
-    checkerTitle: "Gwada Duba Lafiyar Magani Cikin Sauri",
-    checkerSub: "Danna ɗaya daga cikin misalan nan don ganin yadda HealthPad ke gargaɗi cikin sauƙi:",
-    checkSafeLabel: "Paracetamol 500mg",
-    checkRiskLabel: "Amoxicillin (Rukunin Penicillin)",
+      "Haɗa katin QR na HP-XXXX-NG da ɗaukar bayani ba tare da intanet ba.",
+    checkerTitle: "Gwada Duba Tally Na Wata",
+    checkerSub: "Ga yadda HealthPad ke gano saɓani kafin DHIS2:",
+    checkSafeLabel: "Daidai (ANC + OPD)",
+    checkRiskLabel: "Akwai Saɓani",
     checkResultSafe:
-      "Ya dace da Adebayo (O+, AS) ba tare da matsala da bayanan yanzu ba. A bi ƙa'idar shan magani daidai.",
+      "Dukkan ziyara 148 sun yi daidai da tally na yau. A shirye don DHIS2.",
     checkResultRisk:
-      "A yi hattara! Adebayo na da bayanin rashin jituwar jiki da Penicillin. A tambayi likita ko mai magani don zaɓi mai aminci.",
-    sidesEyebrow: "Don Iyalai Da Ƙungiyoyin Kulawa",
-    sidesTitle: "Yana taimaka wa iyalai a gida da ma'aikatan lafiya.",
-    patientTitle: "Don Kai Da Iyalinka",
+      "Akwai saɓani: Immunisation ya fi tally sheet da 4. Duba kafin aikawa.",
+    sidesEyebrow: "Fuska Biyu Masu Haɗaka",
+    sidesTitle: "Don ci gaban mara lafiya da rahoton asibiti.",
+    patientTitle: "Katin Mara Lafiya & Yarda",
     patientDesc:
-      "Ajiye bayanan gaggawa a shirye, maida takarda zuwa bayanan zamani, rufe bayanan sirri da PIN mai lamba huɗu, tare da kula da iyali.",
-    patientCta: "Fara katin lafiyarka",
-    providerTitle: "Don Asibitoci, Chemist & Masu Kulawa",
+      "Bayar da HP-XXXX-NG ID, kiyaye allergy/NOK, rufe tarihi da PIN, tallafa wa iyali.",
+    patientCta: "Buɗe rajistar mara lafiya",
+    providerTitle: "Desk PHCC, Duba & DHIS2",
     providerDesc:
-      "Buɗe shafin a kowace burauza, duba lambar QR don gaggawa cikin sauri, ga gargaɗin magani, kuma adana bayani nan take.",
-    providerCta: "Buɗe shafin ma'aikatan lafiya",
-    privacyEyebrow: "Sirri & Aminci Da Farko",
-    privacyTitle: "Taimako da sauri a gaggawa. Tsaro mai ƙarfi ga bayanan sirri.",
+      "Duba QR, gano kwafi, tabbatar da AI scan, fitar da taƙaitaccen rahoto.",
+    providerCta: "Buɗe shafin ma'aikata",
+    privacyEyebrow: "Tsaron NDPA & Kulawa",
+    privacyTitle: "Bincike da sauri. Tsaro mai ƙarfi ga bayani.",
     privacyDesc:
-      "Bayanan lafiyarka abin sirri ne. Masu taimakon gaggawa na ganin abin da zai ceci rai da sauri sai an shigar da PIN ɗinka.",
-    t1Title: "Mataki 1 — Bayanan Gaggawa",
-    t1Desc: "Rukunin jini, genotype, abin da jiki ba ya so, da lambobin gaggawa na nan a shirye.",
-    t2Title: "Mataki 2 — Cikakken Tarihin Lafiya (PIN Mai Lamba 4)",
-    t2Desc: "Magungunan da aka yi a baya, sakamakon gwaji, da rubutun likita na buɗewa ne kawai da PIN ɗinka.",
-    privacyLink: "Ga yadda muke kare bayananka",
-    ctaTitle: "Kiyaye tarihin lafiyarka cikin aminci da shiri.",
-    ctaSub: "Katin gaggawa kyauta ga daidaikun mutane. Kulawa a bayyane a duk lokacin da kake buƙata.",
-    ctaBtn: "Fara kyauta",
+      "HealthPad ba ya gano cuta. Matsayi, yarda, da tabbatarwar mutum na kare bayani.",
+    t1Title: "Mataki 1 — ID & Alamar Tsaro",
+    t1Desc: "HP-XXXX-NG ID, rukunin jini/genotype, allergy, da lambar gaggawa.",
+    t2Title: "Mataki 2 — Tarihin Tabbatarwa (PIN 4)",
+    t2Desc: "ANC, immunisation, lab, da tarihin da aka tabbatar da PIN.",
+    privacyLink: "Duba ƙa'idar NDPA",
+    ctaTitle: "Daga rajista mai watsewa zuwa rahoto amintacce.",
+    ctaSub: "Lasisi na B2B/B2G ga asibitoci · ₦0 ga mara lafiya.",
+    ctaBtn: "Fara yawon MVP",
   },
 };
 
@@ -607,7 +607,7 @@ export default function LandingPage() {
   const t = COPY[language];
 
   const [previewMode, setPreviewMode] = useState<"emergency" | "full">("emergency");
-  const [selectedDrug, setSelectedDrug] = useState<"safe" | "risk">("safe");
+  const [tallyState, setTallyState] = useState<"balanced" | "mismatch">("balanced");
 
   const featureCards = [
     {
@@ -622,7 +622,7 @@ export default function LandingPage() {
       title: t.f2Title,
       desc: t.f2Desc,
       image: "/images/pharmacy-check.jpg",
-      icon: <Pill weight="duotone" className="w-5 h-5 text-[#006EFF]" />,
+      icon: <Scan weight="duotone" className="w-5 h-5 text-[#006EFF]" />,
       iconAnim: "",
       cropClass: "object-cover object-top",
     },
@@ -747,10 +747,10 @@ export default function LandingPage() {
                       Adebayo Ogunleye
                     </h2>
                     <p className="text-xs sm:text-sm font-bold text-[#006EFF]">
-                      HP · 8492 2026
+                      HP-8492-NG
                     </p>
                     <p className="text-[11px] sm:text-xs text-[#475569] truncate">
-                      DOB: 14 Aug 2001 · Lagos, NG
+                      DOB: 14 Aug 2001 · PHCC Registry
                     </p>
                     <p className="text-[10px] sm:text-[11px] text-[#64748B]">
                       {t.sampleNote}
@@ -759,7 +759,7 @@ export default function LandingPage() {
 
                   <div className="p-1.5 sm:p-2 bg-white rounded-xl border border-[#E2E8F0] shrink-0">
                     <QRCodeSVG
-                      value="https://healthpad.app/provider/patient/HP-8492-2026"
+                      value="https://healthpad-omega.vercel.app/provider/patient/HP-8492-NG"
                       size={72}
                       level="M"
                       fgColor="#0A1628"
@@ -787,7 +787,7 @@ export default function LandingPage() {
                   </div>
                   <div className="bg-[#F1F5F9] rounded-xl p-2.5">
                     <p className="text-[10px] sm:text-[11px] font-medium text-[#64748B]">
-                      Records
+                      Visits
                     </p>
                     <p className="text-xs sm:text-sm font-bold text-[#0A1628] mt-0.5">
                       12 verified
@@ -866,7 +866,7 @@ export default function LandingPage() {
               <div className="relative rounded-[20px] sm:rounded-[24px] overflow-hidden border border-white/10 h-[340px] sm:h-[380px] lg:h-[400px] bg-slate-900">
                 <Image
                   src="/images/emergency-room.jpg"
-                  alt="Emergency medical care"
+                  alt="Primary healthcare triage and intake"
                   fill
                   loading="eager"
                   sizes="(max-width: 1024px) 100vw, 50vw"
@@ -918,7 +918,7 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* MVP FEATURES, 2 SVGS & INTERACTIVE DRUG CHECK */}
+      {/* MVP FEATURES, 2 SVGS & TALLY RECONCILIATION CHECK */}
       <section className="w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 xl:px-14 py-16 sm:py-24 space-y-10">
         <div className="max-w-2xl space-y-2.5">
           <p className="text-xs font-bold tracking-[0.14em] uppercase text-[#006EFF]">
@@ -984,7 +984,7 @@ export default function LandingPage() {
           </div>
         </div>
 
-        {/* Interactive Medicine Safety Check */}
+        {/* Interactive Tally Reconciliation Preview */}
         <div className="bg-[#F8FAFC] rounded-[22px] p-6 border border-[#E2E8F0]">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
             <div>
@@ -994,9 +994,9 @@ export default function LandingPage() {
             <div className="flex flex-wrap gap-2">
               <button
                 type="button"
-                onClick={() => setSelectedDrug("safe")}
+                onClick={() => setTallyState("balanced")}
                 className={`px-4 py-2 rounded-full text-xs font-bold border transition-colors ${
-                  selectedDrug === "safe"
+                  tallyState === "balanced"
                     ? "bg-[#006EFF] text-white border-[#006EFF]"
                     : "bg-white text-[#0A1628] border-[#CBD5E1]"
                 }`}
@@ -1005,10 +1005,10 @@ export default function LandingPage() {
               </button>
               <button
                 type="button"
-                onClick={() => setSelectedDrug("risk")}
+                onClick={() => setTallyState("mismatch")}
                 className={`px-4 py-2 rounded-full text-xs font-bold border transition-colors ${
-                  selectedDrug === "risk"
-                    ? "bg-red-600 text-white border-red-600"
+                  tallyState === "mismatch"
+                    ? "bg-amber-600 text-white border-amber-600"
                     : "bg-white text-[#0A1628] border-[#CBD5E1]"
                 }`}
               >
@@ -1019,17 +1019,17 @@ export default function LandingPage() {
 
           <div
             className={`mt-4 rounded-xl p-3.5 text-xs sm:text-sm font-medium flex items-start gap-2.5 ${
-              selectedDrug === "safe"
+              tallyState === "balanced"
                 ? "bg-emerald-50 text-emerald-950 border border-emerald-200"
-                : "bg-red-50 text-red-950 border border-red-200"
+                : "bg-amber-50 text-amber-950 border border-amber-200"
             }`}
           >
-            {selectedDrug === "safe" ? (
+            {tallyState === "balanced" ? (
               <CheckCircle weight="fill" className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" />
             ) : (
-              <WarningOctagon weight="fill" className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
+              <WarningOctagon weight="fill" className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
             )}
-            <span>{selectedDrug === "safe" ? t.checkResultSafe : t.checkResultRisk}</span>
+            <span>{tallyState === "balanced" ? t.checkResultSafe : t.checkResultRisk}</span>
           </div>
         </div>
       </section>
