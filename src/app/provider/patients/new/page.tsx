@@ -70,11 +70,11 @@ function NewPatientForm() {
     setCreatedFolder(null);
 
     if (!fullName.trim()) {
-      setError("Patient full name is required.");
+      setError("Please enter the patient's full name.");
       return;
     }
     if (!consentRecorded) {
-      setError("NDPA patient consent acknowledgment is required.");
+      setError("Please tick the permission box before saving this folder.");
       return;
     }
 
@@ -84,7 +84,7 @@ function NewPatientForm() {
       data: { user },
     } = await supabase.auth.getUser();
     if (!user) {
-      setError("Session expired. Please sign in again.");
+      setError("Your sign-in timed out. Please sign in again.");
       setSubmitting(false);
       return;
     }
@@ -96,7 +96,7 @@ function NewPatientForm() {
       .single();
 
     if (!profile?.facility_id) {
-      setError("No facility linked to your account.");
+      setError("Your account is not linked to a clinic yet.");
       setSubmitting(false);
       return;
     }
@@ -106,7 +106,7 @@ function NewPatientForm() {
       if (hits.length > 0) {
         setSubmitting(false);
         setError(
-          "Possible duplicate folders found. Open an existing chart or confirm override to create a new HP ID."
+          "We found possible old folders for this person. Open one above, or tick the box below to make a new ID."
         );
         return;
       }
@@ -132,7 +132,7 @@ function NewPatientForm() {
     setSubmitting(false);
 
     if (insertError || !created) {
-      setError(insertError?.message || "Could not create patient folder.");
+      setError(insertError?.message || "Could not save the patient folder.");
       return;
     }
 
@@ -152,10 +152,10 @@ function NewPatientForm() {
     <div className="max-w-2xl space-y-6">
       <div>
         <h2 className="text-xl font-semibold tracking-tight text-[#0A1628]">
-          Register Patient
+          Add New Patient
         </h2>
         <p className="text-sm text-[#64748B] mt-0.5">
-          Issue a lifelong HP-XXXX-NG ID under your facility&apos;s NDPA consent log.
+          Give a lifelong HealthPad ID after checking for existing clinic folders.
         </p>
       </div>
 
@@ -164,9 +164,9 @@ function NewPatientForm() {
           <div className="flex items-center gap-3">
             <CheckCircle weight="fill" className="w-5 h-5 text-emerald-600 shrink-0" />
             <div className="text-sm">
-              <p className="font-semibold">Patient folder created</p>
+              <p className="font-semibold">Folder ready</p>
               <p className="font-mono text-xs mt-0.5">
-                Assigned ID: {createdFolder.healthpadId}
+                Patient ID: {createdFolder.healthpadId}
               </p>
             </div>
           </div>
@@ -174,7 +174,7 @@ function NewPatientForm() {
             href={`/provider/patients/${createdFolder.id}`}
             className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-800 hover:underline shrink-0"
           >
-            <span>Open Chart</span>
+            <span>Open Folder</span>
             <ArrowRight className="w-3.5 h-3.5" />
           </Link>
         </div>
@@ -191,7 +191,7 @@ function NewPatientForm() {
         <div className="rounded-xl bg-amber-50 border border-amber-200 p-4 space-y-3">
           <div className="flex items-center gap-2 text-xs font-semibold text-amber-900">
             <ShieldWarning className="w-4 h-4 text-amber-700 shrink-0" />
-            <span>Potential Duplicate Folders ({duplicates.length})</span>
+            <span>Possible Existing Folders ({duplicates.length})</span>
           </div>
 
           <div className="divide-y divide-amber-200/80 rounded-lg bg-white border border-amber-200 overflow-hidden">
@@ -227,7 +227,7 @@ function NewPatientForm() {
               className="rounded border-amber-400"
             />
             <span>
-              I verified these are different people; allow creating a separate HP ID.
+              This is a different person. Create a separate HealthPad ID anyway.
             </span>
           </label>
         </div>
@@ -305,8 +305,8 @@ function NewPatientForm() {
             className="mt-0.5 rounded border-[#CBD5E1]"
           />
           <span>
-            <span className="text-red-600">*</span> Verbal/written NDPA consent
-            recorded for clinic record-keeping and aggregated reporting.
+            <span className="text-red-600">*</span> Patient agreed to keep
+            their records in this clinic and share monthly totals.
           </span>
         </label>
 
@@ -318,10 +318,10 @@ function NewPatientForm() {
           <UserPlus className="w-4 h-4" />
           <span>
             {checkingDupes
-              ? "Checking duplicates..."
+              ? "Checking for old folders..."
               : submitting
-                ? "Creating..."
-                : "Create HP ID & Folder"}
+                ? "Saving..."
+                : "Create ID & Folder"}
           </span>
         </button>
       </form>
