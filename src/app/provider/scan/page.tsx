@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   QrCode,
   MagnifyingGlass,
@@ -9,7 +10,10 @@ import {
   ShieldCheck,
   WarningCircle,
   ArrowRight,
+  Camera,
+  Stop,
 } from "@phosphor-icons/react";
+import { Html5Qrcode } from "html5-qrcode";
 import { createClient } from "@/lib/supabase/client";
 
 type PatientMatch = {
@@ -21,7 +25,18 @@ type PatientMatch = {
   date_of_birth?: string | null;
 };
 
+const SCANNER_ELEMENT_ID = "healthpad-qr-reader";
+
+function normalizeScannedValue(raw: string): string {
+  const trimmed = raw.trim();
+  if (trimmed.toUpperCase().startsWith("HEALTHPAD:")) {
+    return trimmed.slice("HEALTHPAD:".length).trim();
+  }
+  return trimmed;
+}
+
 export default function ProviderScanPage() {
+  const router = useRouter();
   const supabase = useMemo(() => createClient(), []);
 
   const [query, setQuery] = useState("");
@@ -30,10 +45,14 @@ export default function ProviderScanPage() {
   const [error, setError] = useState("");
   const [matches, setMatches] = useState<PatientMatch[]>([]);
 
-  async function handleLookup(e: React.FormEvent) {
-    e.preventDefault();
+  const [scanning, setScanning] = useState(false);
+  const [scanError, setScanError] = useState("");
+  const scannerRef = useRef<Html5Qrcode | null>(null);
+  const handlingScanRef = useRef(false);
+
+  async function runLookup(rawQuery: string, autoOpenSingle = false) {
     setError("");
-    const cleaned = query.trim();
+    const cleaned = rawQuery.trim();
 
     if (!cleaned) {
       setError("Enter an HP-XXXX-NG ID, phone number, or patient name.");
@@ -47,7 +66,7 @@ export default function ProviderScanPage() {
       .from("patients")
       .select("id, healthpad_id, full_name, phone, sex, date_of_birth")
       .or(
-        `healthpad_id.ilike.%${cleaned}%,phone.ilike.%${cleaned}%,full_name.ilike.%${cleaned}%`
+        `id.eq.${/^[0-9a-f-]{36}$/i.test(cleaned) ? cleaned : "00000000-0000-0000-0000-000000000000"},healthpad_id.ilike.%${cleaned}%,phone.ilike.%${cleaned}%,full_name.ilike.%${cleaned}%`
       )
       .limit(10);
 
@@ -63,8 +82,78 @@ export default function ProviderScanPage() {
       return;
     }
 
-    setMatches(data ?? []);
+    const rows = data ?? [];
+    setMatches(rows);
+
+    if (autoOpenSingle && rows.length === 1) {
+      router.push(`/provider/patients/${rows[0].id}`);
+    }
   }
+
+  async function handleLookup(e: React.FormEvent) {
+    e.preventDefault();
+    await runLookup(query, false);
+  }
+
+  async function stopScanner() {
+    const instance = scannerRef.current;
+    scannerRef.current = null;
+    handlingScanRef.current = false;
+    setScanning(false);
+
+    if (!instance) return;
+    try {
+      if (instance.isScanning) {
+        await instance.stop();
+      }
+      await instance.clear();
+    } catch {
+      // Ignore teardown errors if the camera already closed
+    }
+  }
+
+  async function startScanner() {
+    setScanError("");
+    if (scanning) return;
+
+    try {
+      const instance = new Html5Qrcode(SCANNER_ELEMENT_ID);
+      scannerRef.current = instance;
+      handlingScanRef.current = false;
+      setScanning(true);
+
+      await instance.start(
+        { facingMode: "environment" },
+        { fps: 10, qrbox: { width: 210, height: 210 } },
+        async (decodedText) => {
+          if (handlingScanRef.current) return;
+          handlingScanRef.current = true;
+
+          const normalized = normalizeScannedValue(decodedText);
+          setQuery(normalized);
+          await stopScanner();
+          await runLookup(normalized, true);
+        },
+        () => {
+          // Per-frame decode misses are normal while framing the QR code
+        }
+      );
+    } catch (err) {
+      await stopScanner();
+      setScanError(
+        err instanceof Error
+          ? err.message
+          : "Unable to access camera. Check browser permissions or use text lookup."
+      );
+    }
+  }
+
+  useEffect(() => {
+    return () => {
+      void stopScanner();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   return (
     <div className="space-y-6">
@@ -178,18 +267,65 @@ export default function ProviderScanPage() {
         </form>
 
         <div className="lg:col-span-4 rounded-xl bg-white border border-[#E2E8F0] p-5 flex flex-col justify-between gap-4">
-          <div className="space-y-2">
-            <div className="w-9 h-9 rounded-lg bg-[#EFF6FF] text-[#006EFF] flex items-center justify-center">
-              <QrCode className="w-5 h-5" />
+          <div className="space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-lg bg-[#EFF6FF] text-[#006EFF] flex items-center justify-center">
+                  <QrCode className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-semibold text-[#0A1628]">
+                    Camera QR Scanner
+                  </h3>
+                  <p className="text-[11px] text-[#64748B]">
+                    Reads HEALTHPAD: cards
+                  </p>
+                </div>
+              </div>
+
+              {!scanning ? (
+                <button
+                  type="button"
+                  onClick={startScanner}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0A1628] text-white text-xs font-semibold hover:bg-[#1E293B]"
+                >
+                  <Camera className="w-3.5 h-3.5" />
+                  <span>Start</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={stopScanner}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-red-200 bg-red-50 text-red-700 text-xs font-semibold hover:bg-red-100"
+                >
+                  <Stop weight="fill" className="w-3.5 h-3.5" />
+                  <span>Stop</span>
+                </button>
+              )}
             </div>
-            <h3 className="text-sm font-semibold text-[#0A1628]">
-              Camera QR Scanner
-            </h3>
-            <p className="text-xs text-[#64748B] leading-relaxed">
-              Ready for camera/BarcodeDetector integration on clinic tablets so
-              front-desk clerks can scan printed HP cards in one tap.
-            </p>
+
+            <div
+              className={`rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] overflow-hidden ${
+                scanning ? "min-h-[220px]" : "p-3 text-xs text-[#64748B] leading-relaxed"
+              }`}
+            >
+              <div id={SCANNER_ELEMENT_ID} className={scanning ? "w-full" : "hidden"} />
+              {!scanning && (
+                <span>
+                  Open the rear camera on clinic tablets or phones to scan printed
+                  HP-XXXX-NG cards and jump straight to the patient chart.
+                </span>
+              )}
+            </div>
+
+            {scanError && (
+              <div className="p-2.5 rounded-lg bg-red-50 border border-red-200 text-[11px] text-red-700 flex items-start gap-1.5">
+                <WarningCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                <span>{scanError}</span>
+              </div>
+            )}
           </div>
+
           <div className="flex items-center gap-1.5 text-[11px] text-[#64748B] pt-3 border-t border-[#E2E8F0]">
             <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
             <span>Every lookup is facility-scoped</span>
