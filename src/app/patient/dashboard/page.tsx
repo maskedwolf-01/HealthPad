@@ -1,7 +1,7 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import React, { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import { QRCodeSVG } from "qrcode.react";
 import {
   QrCode,
@@ -13,34 +13,29 @@ import {
   CheckCircle,
   Camera,
   X,
-  Eye,
-  EyeSlash,
-  FirstAidKit,
   PhoneCall,
   Robot,
   PaperPlaneRight,
   UploadSimple,
+  Key,
 } from "@phosphor-icons/react";
-import { createClient } from "@/lib/supabase/client";
 
-type Profile = {
+type PatientCard = {
   id: string;
+  hp_id: string;
   full_name: string;
-  healthpad_id: string;
   date_of_birth: string | null;
-};
-
-type Vitals = {
-  blood_group: string;
-  genotype: string;
+  phone_normalized: string | null;
+  blood_group: string | null;
+  genotype: string | null;
   allergies: string[];
-  chronic_conditions: string[];
-  emergency_contact_name: string | null;
-  emergency_contact_phone: string | null;
-  access_pin: string;
+  next_of_kin_name: string | null;
+  next_of_kin_phone: string | null;
+  facility_code: string | null;
+  facility_name: string | null;
 };
 
-type MedicalRecord = {
+type PatientRecordItem = {
   id: string;
   facility_name: string;
   record_type: string;
@@ -50,7 +45,7 @@ type MedicalRecord = {
   created_at: string;
 };
 
-type AccessLog = {
+type AccessLogItem = {
   id: string;
   facility_name: string;
   access_level: string;
@@ -62,20 +57,25 @@ type ChatMessage = {
   text: string;
 };
 
-export default function PatientDashboard() {
-  const router = useRouter();
-  const supabase = createClient();
+type SessionPayload = {
+  patient: PatientCard;
+  records: PatientRecordItem[];
+  logs: AccessLogItem[];
+};
 
+export default function PatientDashboardPage() {
   const [tab, setTab] = useState<"passport" | "timeline" | "ai" | "audit">("passport");
-  const [profile, setProfile] = useState<Profile | null>(null);
-  const [vitals, setVitals] = useState<Vitals | null>(null);
-  const [records, setRecords] = useState<MedicalRecord[]>([]);
-  const [logs, setLogs] = useState<AccessLog[]>([]);
-  const [showPin, setShowPin] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [sessionData, setSessionData] = useState<SessionPayload | null>(null);
   const [liveToast, setLiveToast] = useState<string | null>(null);
 
-  // Paper Scan State
+  // Inline Patient ID + password sign-in state (until a dedicated /patient/login page exists)
+  const [hpIdInput, setHpIdInput] = useState("");
+  const [passwordInput, setPasswordInput] = useState("");
+  const [authError, setAuthError] = useState("");
+  const [signingIn, setSigningIn] = useState(false);
+
+  // Paper Scan Modal State
   const [digitizeOpen, setDigitizeOpen] = useState(false);
   const [paperTitle, setPaperTitle] = useState("");
   const [paperFacility, setPaperFacility] = useState("");
@@ -83,102 +83,84 @@ export default function PatientDashboard() {
   const [paperType, setPaperType] = useState("paper_upload");
   const [scanningPhoto, setScanningPhoto] = useState(false);
   const [savingRecord, setSavingRecord] = useState(false);
+  const [saveError, setSaveError] = useState("");
 
   // Ask AI State
   const [messages, setMessages] = useState<ChatMessage[]>([
     {
       role: "ai",
-      text: "Hi! Ask me anything about your blood group, allergies, or past prescriptions.",
+      text: "Hi! Ask me about your blood group, allergies, emergency contact, or clinic records.",
     },
   ]);
   const [chatInput, setChatInput] = useState("");
   const [aiThinking, setAiThinking] = useState(false);
 
-  useEffect(() => {
-    let channel: ReturnType<typeof supabase.channel> | null = null;
+  const showToast = useCallback((msg: string) => {
+    setLiveToast(msg);
+    window.setTimeout(() => {
+      setLiveToast((prev) => (prev === msg ? null : prev));
+    }, 5000);
+  }, []);
 
-    async function loadData() {
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
-
-      if (!user) {
-        router.push("/login");
+  const loadSession = useCallback(async () => {
+    setLoading(true);
+    try {
+      const res = await fetch("/api/patient/session", { cache: "no-store" });
+      if (!res.ok) {
+        setSessionData(null);
         return;
       }
-
-      const [profRes, vitalsRes, recRes, logRes] = await Promise.all([
-        supabase.from("profiles").select("*").eq("id", user.id).single(),
-        supabase.from("patient_vitals").select("*").eq("patient_id", user.id).single(),
-        supabase
-          .from("medical_records")
-          .select("*")
-          .eq("patient_id", user.id)
-          .order("created_at", { ascending: false }),
-        supabase
-          .from("access_logs")
-          .select("*")
-          .eq("patient_id", user.id)
-          .order("scanned_at", { ascending: false }),
-      ]);
-
-      if (!vitalsRes.data) {
-        router.push("/patient/setup");
-        return;
-      }
-
-      setProfile(profRes.data);
-      setVitals(vitalsRes.data);
-      setRecords(recRes.data || []);
-      setLogs(logRes.data || []);
+      const payload = (await res.json()) as SessionPayload;
+      setSessionData(payload);
+    } finally {
       setLoading(false);
-
-      channel = supabase
-        .channel("patient-live-updates")
-        .on(
-          "postgres_changes",
-          {
-            event: "INSERT",
-            schema: "public",
-            table: "medical_records",
-            filter: `patient_id=eq.${user.id}`,
-          },
-          (payload) => {
-            const newRec = payload.new as MedicalRecord;
-            setRecords((prev) => [newRec, ...prev]);
-            setLiveToast(`${newRec.facility_name} added a new record for you`);
-            setTimeout(() => setLiveToast(null), 5000);
-          }
-        )
-        .on(
-          "postgres_changes",
-          {
-            event: "INSERT",
-            schema: "public",
-            table: "access_logs",
-            filter: `patient_id=eq.${user.id}`,
-          },
-          (payload) => {
-            const newLog = payload.new as AccessLog;
-            setLogs((prev) => [newLog, ...prev]);
-            setLiveToast(`${newLog.facility_name} just scanned your card`);
-            setTimeout(() => setLiveToast(null), 5000);
-          }
-        )
-        .subscribe();
     }
+  }, []);
 
-    loadData();
+  useEffect(() => {
+    void loadSession();
+  }, [loadSession]);
 
-    return () => {
-      if (channel) supabase.removeChannel(channel);
-    };
-  }, [router, supabase]);
+  async function handlePatientLogin(e: React.FormEvent) {
+    e.preventDefault();
+    setAuthError("");
+    setSigningIn(true);
+
+    try {
+      const res = await fetch("/api/patient/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          hp_id: hpIdInput.trim().toUpperCase(),
+          password: passwordInput,
+        }),
+      });
+      const payload = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setAuthError(
+          payload.error || "Check your HealthPad ID and password and try again."
+        );
+        return;
+      }
+      setPasswordInput("");
+      await loadSession();
+    } catch {
+      setAuthError("Network issue while signing in. Try again.");
+    } finally {
+      setSigningIn(false);
+    }
+  }
+
+  async function handleLogout() {
+    await fetch("/api/patient/logout", { method: "POST" }).catch(() => null);
+    setSessionData(null);
+  }
 
   async function handlePhotoUpload(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
 
+    setSaveError("");
     setScanningPhoto(true);
     const reader = new FileReader();
     reader.onloadend = async () => {
@@ -191,7 +173,7 @@ export default function PatientDashboard() {
             mimeType: file.type,
           }),
         });
-        const data = await res.json();
+        const data = await res.json().catch(() => ({}));
         if (data.title) setPaperTitle(data.title);
         if (data.facility_name) setPaperFacility(data.facility_name);
         if (data.notes) setPaperNotes(data.notes);
@@ -205,36 +187,45 @@ export default function PatientDashboard() {
 
   async function handleDigitizeSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!profile) return;
+    if (!sessionData) return;
     setSavingRecord(true);
+    setSaveError("");
 
-    const { data, error } = await supabase
-      .from("medical_records")
-      .insert({
-        patient_id: profile.id,
-        facility_name: paperFacility || "Paper Record",
-        record_type: paperType,
-        title: paperTitle,
-        notes: paperNotes,
-        verified: false,
-      })
-      .select()
-      .single();
+    try {
+      const res = await fetch("/api/patient/records", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          facility_name: paperFacility.trim() || sessionData.patient.facility_name || "Paper Record",
+          record_type: paperType,
+          title: paperTitle.trim(),
+          notes: paperNotes.trim() || null,
+        }),
+      });
+      const payload = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setSaveError(payload.error || "Could not save this record.");
+        return;
+      }
 
-    if (!error && data) {
-      setRecords((prev) => [data, ...prev]);
+      const created = payload.record as PatientRecordItem;
+      setSessionData((prev) =>
+        prev ? { ...prev, records: [created, ...prev.records] } : prev
+      );
       setPaperTitle("");
       setPaperFacility("");
       setPaperNotes("");
       setPaperType("paper_upload");
       setDigitizeOpen(false);
+      showToast("Saved to your records timeline");
+    } finally {
+      setSavingRecord(false);
     }
-    setSavingRecord(false);
   }
 
   async function askAi(questionText: string) {
     const q = questionText.trim();
-    if (!q || aiThinking) return;
+    if (!q || aiThinking || !sessionData) return;
 
     setMessages((prev) => [...prev, { role: "user", text: q }]);
     setChatInput("");
@@ -246,14 +237,19 @@ export default function PatientDashboard() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           question: q,
-          vitals,
-          records,
+          patientSummary: {
+            hp_id: sessionData.patient.hp_id,
+            blood_group: sessionData.patient.blood_group,
+            genotype: sessionData.patient.genotype,
+            allergies: sessionData.patient.allergies,
+          },
+          records: sessionData.records.slice(0, 10),
         }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       setMessages((prev) => [
         ...prev,
-        { role: "ai", text: data.reply || "Sorry, I didn't get a reply." },
+        { role: "ai", text: data.reply || "Sorry, I couldn't get a reply." },
       ]);
     } catch {
       setMessages((prev) => [
@@ -265,12 +261,7 @@ export default function PatientDashboard() {
     }
   }
 
-  async function handleLogout() {
-    await supabase.auth.signOut();
-    router.push("/login");
-  }
-
-  if (loading || !profile || !vitals) {
+  if (loading) {
     return (
       <div className="h-[100dvh] flex items-center justify-center bg-white text-sm font-semibold text-[#64748B]">
         Loading your HealthPad...
@@ -278,14 +269,100 @@ export default function PatientDashboard() {
     );
   }
 
+  // Patient ID + password sign-in gate (no Supabase Auth account creation required)
+  if (!sessionData) {
+    return (
+      <div className="min-h-[100dvh] bg-[#F8FAFC] text-[#0A1628] flex flex-col">
+        <header className="h-14 bg-white border-b border-[#E2E8F0] px-4 flex items-center justify-between">
+          <Link href="/" className="flex items-center">
+            <img
+              src="/images/logo-blue.png"
+              alt="HealthPad"
+              className="h-5 w-auto object-contain"
+            />
+          </Link>
+          <Link
+            href="/login"
+            className="text-xs font-bold text-[#006EFF] hover:underline"
+          >
+            Clinic staff login
+          </Link>
+        </header>
+
+        <main className="flex-1 flex items-center justify-center p-4">
+          <form
+            onSubmit={handlePatientLogin}
+            className="w-full max-w-sm rounded-3xl bg-white border border-[#E2E8F0] p-6 space-y-4 shadow-sm"
+          >
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-2xl bg-[#EFF6FF] text-[#006EFF] flex items-center justify-center shrink-0">
+                <Key weight="duotone" className="w-5 h-5" />
+              </div>
+              <div>
+                <h1 className="text-base font-bold text-[#0A1628]">
+                  Open Your HealthPad
+                </h1>
+                <p className="text-xs text-[#64748B]">
+                  Sign in with the HealthPad ID and password given by your clinic.
+                </p>
+              </div>
+            </div>
+
+            {authError && (
+              <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700">
+                {authError}
+              </div>
+            )}
+
+            <div className="space-y-1">
+              <label className="text-xs font-semibold text-[#0A1628]">
+                HealthPad ID
+              </label>
+              <input
+                type="text"
+                required
+                value={hpIdInput}
+                onChange={(e) => setHpIdInput(e.target.value)}
+                placeholder="HP-8492-NG"
+                className="w-full h-11 px-3.5 rounded-xl border border-[#CBD5E1] text-sm font-mono uppercase focus:outline-none focus:border-[#006EFF]"
+              />
+            </div>
+
+            <div className="space-y-1">
+              <label className="text-xs font-semibold text-[#0A1628]">
+                Password
+              </label>
+              <input
+                type="password"
+                required
+                value={passwordInput}
+                onChange={(e) => setPasswordInput(e.target.value)}
+                placeholder="Enter your password"
+                className="w-full h-11 px-3.5 rounded-xl border border-[#CBD5E1] text-sm focus:outline-none focus:border-[#006EFF]"
+              />
+            </div>
+
+            <button
+              type="submit"
+              disabled={signingIn}
+              className="w-full h-11 rounded-full bg-[#006EFF] text-white text-sm font-bold hover:bg-[#0058CC] disabled:opacity-60"
+            >
+              {signingIn ? "Checking..." : "View My Card"}
+            </button>
+          </form>
+        </main>
+      </div>
+    );
+  }
+
+  const { patient, records, logs } = sessionData;
   const qrUrl =
     typeof window !== "undefined"
-      ? `${window.location.origin}/provider/patient/${profile.healthpad_id}`
-      : `https://healthpad.app/provider/patient/${profile.healthpad_id}`;
+      ? `${window.location.origin}/provider/patient/${patient.hp_id}`
+      : `https://healthpad-omega.vercel.app/provider/patient/${patient.hp_id}`;
 
   return (
     <div className="min-h-[100dvh] bg-[#F8FAFC] text-[#0A1628] pb-24">
-      {/* Live Toast */}
       {liveToast && (
         <div className="fixed top-4 left-1/2 -translate-x-1/2 z-50 w-[92%] max-w-[400px] bg-[#0A1628] text-white px-4 py-3 rounded-2xl shadow-xl flex items-center gap-2.5 text-xs font-semibold">
           <CheckCircle weight="fill" className="w-5 h-5 text-[#6EADFF] shrink-0" />
@@ -293,7 +370,6 @@ export default function PatientDashboard() {
         </div>
       )}
 
-      {/* Top Header */}
       <header className="sticky top-0 z-30 bg-white border-b border-[#E2E8F0]">
         <div className="max-w-[520px] mx-auto px-4 h-14 flex items-center justify-between">
           <img
@@ -302,7 +378,8 @@ export default function PatientDashboard() {
             className="h-5 w-auto object-contain"
           />
           <button
-            onClick={handleLogout}
+            type="button"
+            onClick={() => void handleLogout()}
             className="inline-flex items-center gap-1.5 text-xs font-bold text-[#64748B] hover:text-[#0A1628]"
           >
             <SignOut weight="bold" className="w-4 h-4" />
@@ -311,9 +388,7 @@ export default function PatientDashboard() {
         </div>
       </header>
 
-      {/* Main Content */}
       <main className="max-w-[520px] mx-auto px-4 pt-5 space-y-5">
-        {/* TAB 1: MY CARD */}
         {tab === "passport" && (
           <div className="space-y-4">
             <div className="bg-[#0A1628] rounded-[26px] p-4 shadow-xl space-y-4">
@@ -333,14 +408,14 @@ export default function PatientDashboard() {
 
                 <div className="min-w-0 space-y-0.5">
                   <h1 className="text-xl font-bold text-[#0A1628] truncate">
-                    {profile.full_name}
+                    {patient.full_name}
                   </h1>
-                  <p className="text-sm font-bold text-[#006EFF]">
-                    {profile.healthpad_id}
+                  <p className="text-sm font-bold text-[#006EFF] font-mono">
+                    {patient.hp_id}
                   </p>
-                  {profile.date_of_birth && (
+                  {patient.facility_name && (
                     <p className="text-xs text-[#64748B]">
-                      Born: {profile.date_of_birth}
+                      Clinic: {patient.facility_name}
                     </p>
                   )}
                 </div>
@@ -354,7 +429,7 @@ export default function PatientDashboard() {
                     bgColor="#FFFFFF"
                   />
                   <p className="text-[11px] font-semibold text-[#64748B]">
-                    Show this code at any clinic or pharmacy
+                    Show this code at clinic check-in
                   </p>
                 </div>
 
@@ -362,18 +437,18 @@ export default function PatientDashboard() {
                   <div className="bg-[#F1F5F9] rounded-xl p-3">
                     <p className="text-[11px] text-[#64748B]">Blood Group</p>
                     <p className="text-base font-bold text-[#0A1628]">
-                      {vitals.blood_group}
+                      {patient.blood_group || "—"}
                     </p>
                   </div>
                   <div className="bg-[#F1F5F9] rounded-xl p-3">
                     <p className="text-[11px] text-[#64748B]">Genotype</p>
                     <p className="text-base font-bold text-[#0A1628]">
-                      {vitals.genotype}
+                      {patient.genotype || "—"}
                     </p>
                   </div>
                 </div>
 
-                {vitals.allergies && vitals.allergies.length > 0 && (
+                {patient.allergies && patient.allergies.length > 0 && (
                   <div className="rounded-xl bg-red-50 border border-red-200 p-3 flex items-start gap-2.5">
                     <WarningOctagon
                       weight="fill"
@@ -382,46 +457,38 @@ export default function PatientDashboard() {
                     <div className="text-xs">
                       <p className="font-bold text-red-800">Allergies</p>
                       <p className="text-red-700 font-medium">
-                        {vitals.allergies.join(", ")}
+                        {patient.allergies.join(", ")}
                       </p>
                     </div>
                   </div>
                 )}
               </div>
 
-              <div className="flex items-center justify-between px-2 text-white">
-                <div className="flex items-center gap-2 text-xs">
+              <div className="flex items-center justify-between px-2 text-white text-xs">
+                <div className="flex items-center gap-2">
                   <ShieldCheck weight="fill" className="w-4 h-4 text-[#6EADFF]" />
-                  <span className="text-white/80">Your 4-digit PIN:</span>
-                  <span className="font-bold tracking-widest">
-                    {showPin ? vitals.access_pin : "••••"}
+                  <span className="text-white/80">
+                    Protected by your clinic-issued ID &amp; password
                   </span>
                 </div>
-                <button
-                  onClick={() => setShowPin(!showPin)}
-                  className="text-white/80 hover:text-white p-1"
-                  aria-label="Show or hide PIN"
-                >
-                  {showPin ? <EyeSlash className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                </button>
               </div>
             </div>
 
-            {vitals.emergency_contact_phone && (
+            {patient.next_of_kin_phone && (
               <div className="bg-white border border-[#E2E8F0] rounded-2xl p-4 flex items-center justify-between">
                 <div className="space-y-0.5">
                   <p className="text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
                     Who to Call in an Emergency
                   </p>
                   <p className="text-sm font-bold text-[#0A1628]">
-                    {vitals.emergency_contact_name || "Emergency Contact"}
+                    {patient.next_of_kin_name || "Emergency Contact"}
                   </p>
                   <p className="text-xs text-[#475569]">
-                    {vitals.emergency_contact_phone}
+                    {patient.next_of_kin_phone}
                   </p>
                 </div>
                 <a
-                  href={`tel:${vitals.emergency_contact_phone}`}
+                  href={`tel:${patient.next_of_kin_phone}`}
                   className="w-10 h-10 rounded-full bg-[#EFF6FF] flex items-center justify-center text-[#006EFF]"
                 >
                   <PhoneCall weight="duotone" className="w-5 h-5" />
@@ -431,13 +498,16 @@ export default function PatientDashboard() {
           </div>
         )}
 
-        {/* TAB 2: MY RECORDS */}
         {tab === "timeline" && (
           <div className="space-y-4">
             <div className="flex items-center justify-between">
               <h2 className="text-lg font-bold text-[#0A1628]">My Records</h2>
               <button
-                onClick={() => setDigitizeOpen(true)}
+                type="button"
+                onClick={() => {
+                  setSaveError("");
+                  setDigitizeOpen(true);
+                }}
                 className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[#006EFF] text-white text-xs font-bold shadow-sm"
               >
                 <Camera weight="bold" className="w-4 h-4" />
@@ -450,7 +520,7 @@ export default function PatientDashboard() {
                 <FirstAidKit weight="duotone" className="w-10 h-10 text-[#94A3B8] mx-auto" />
                 <p className="text-sm font-bold text-[#0A1628]">No records yet</p>
                 <p className="text-xs text-[#64748B]">
-                  Snap a photo of an old prescription or let a doctor add your next visit here.
+                  Clinic visits and files linked to your ID will show up here.
                 </p>
               </div>
             ) : (
@@ -486,17 +556,15 @@ export default function PatientDashboard() {
           </div>
         )}
 
-        {/* TAB 3: ASK AI */}
         {tab === "ai" && (
           <div className="space-y-4">
             <div>
               <h2 className="text-lg font-bold text-[#0A1628]">Health Helper</h2>
               <p className="text-xs text-[#64748B]">
-                Ask anything about your health records · Powered by Gemini
+                Ask about your allergies, blood group, or linked clinic records.
               </p>
             </div>
 
-            {/* Quick Prompts */}
             <div className="flex flex-wrap gap-2">
               {[
                 "Summary of my health",
@@ -506,7 +574,7 @@ export default function PatientDashboard() {
                 <button
                   key={prompt}
                   type="button"
-                  onClick={() => askAi(prompt)}
+                  onClick={() => void askAi(prompt)}
                   className="px-3 py-1.5 rounded-full bg-white border border-[#CBD5E1] text-xs font-semibold text-[#0A1628] hover:border-[#006EFF] hover:text-[#006EFF] transition-colors"
                 >
                   {prompt}
@@ -514,7 +582,6 @@ export default function PatientDashboard() {
               ))}
             </div>
 
-            {/* Messages */}
             <div className="bg-white border border-[#E2E8F0] rounded-2xl p-4 space-y-3 min-h-[280px] max-h-[380px] overflow-y-auto">
               {messages.map((m, idx) => (
                 <div
@@ -539,11 +606,10 @@ export default function PatientDashboard() {
               )}
             </div>
 
-            {/* Input */}
             <form
               onSubmit={(e) => {
                 e.preventDefault();
-                askAi(chatInput);
+                void askAi(chatInput);
               }}
               className="flex gap-2"
             >
@@ -566,13 +632,12 @@ export default function PatientDashboard() {
           </div>
         )}
 
-        {/* TAB 4: ACTIVITY */}
         {tab === "audit" && (
           <div className="space-y-4">
             <div>
               <h2 className="text-lg font-bold text-[#0A1628]">Who Checked My Card</h2>
               <p className="text-xs text-[#64748B]">
-                See every clinic or pharmacy that scanned your code.
+                See every clinic that looked up your HealthPad ID.
               </p>
             </div>
 
@@ -581,7 +646,7 @@ export default function PatientDashboard() {
                 <ShieldCheck weight="duotone" className="w-10 h-10 text-[#94A3B8] mx-auto" />
                 <p className="text-sm font-bold text-[#0A1628]">No scans yet</p>
                 <p className="text-xs text-[#64748B]">
-                  Whenever a clinic scans your QR code, it will show up here right away.
+                  Clinic lookups and updates will appear here.
                 </p>
               </div>
             ) : (
@@ -616,7 +681,6 @@ export default function PatientDashboard() {
         )}
       </main>
 
-      {/* ADD PAPER RECORD MODAL */}
       {digitizeOpen && (
         <div className="fixed inset-0 z-50 bg-[#0A1628]/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-4">
           <div className="w-full max-w-[440px] bg-white rounded-[24px] p-5 space-y-4 shadow-2xl">
@@ -626,10 +690,11 @@ export default function PatientDashboard() {
                   Add a Paper Record
                 </h3>
                 <p className="text-[11px] text-[#64748B]">
-                  Snap or pick a photo and we&apos;ll fill in the details for you.
+                  Snap or pick a photo to prefill details.
                 </p>
               </div>
               <button
+                type="button"
                 onClick={() => setDigitizeOpen(false)}
                 className="p-1 text-[#64748B]"
               >
@@ -637,24 +702,27 @@ export default function PatientDashboard() {
               </button>
             </div>
 
-            {/* Photo Upload Trigger */}
+            {saveError && (
+              <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700">
+                {saveError}
+              </div>
+            )}
+
             <label className="flex items-center justify-center gap-2 w-full py-3.5 px-4 rounded-xl border-2 border-dashed border-[#006EFF]/40 bg-[#EFF6FF] text-[#006EFF] text-xs font-bold cursor-pointer hover:bg-[#DEECFF] transition-colors">
               <UploadSimple weight="bold" className="w-4 h-4" />
               <span>
-                {scanningPhoto
-                  ? "Reading your paper..."
-                  : "Snap or Pick a Photo"}
+                {scanningPhoto ? "Reading your paper..." : "Snap or Pick a Photo"}
               </span>
               <input
                 type="file"
                 accept="image/*"
                 capture="environment"
-                onChange={handlePhotoUpload}
+                onChange={(e) => void handlePhotoUpload(e)}
                 className="hidden"
               />
             </label>
 
-            <form onSubmit={handleDigitizeSubmit} className="space-y-3">
+            <form onSubmit={(e) => void handleDigitizeSubmit(e)} className="space-y-3">
               <div className="space-y-1">
                 <label className="text-xs font-semibold">What is it for?</label>
                 <input
@@ -674,7 +742,7 @@ export default function PatientDashboard() {
                   required
                   value={paperFacility}
                   onChange={(e) => setPaperFacility(e.target.value)}
-                  placeholder="e.g. FUOYE Health Centre"
+                  placeholder="e.g. Modern Clinic Oye"
                   className="w-full h-11 px-3.5 rounded-xl border border-[#CBD5E1] text-sm focus:outline-none focus:border-[#006EFF]"
                 />
               </div>
@@ -693,7 +761,7 @@ export default function PatientDashboard() {
               <button
                 type="submit"
                 disabled={savingRecord || scanningPhoto}
-                className="w-full h-11 rounded-full bg-brand-gradient text-white text-sm font-bold disabled:opacity-60"
+                className="w-full h-11 rounded-full bg-[#006EFF] text-white text-sm font-bold hover:bg-[#0058CC] disabled:opacity-60"
               >
                 {savingRecord ? "Saving..." : "Save Record"}
               </button>
@@ -702,10 +770,10 @@ export default function PatientDashboard() {
         </div>
       )}
 
-      {/* Fixed Bottom Navigation (4 Tabs) */}
       <nav className="fixed bottom-0 inset-x-0 z-40 bg-white border-t border-[#E2E8F0]">
         <div className="max-w-[520px] mx-auto grid grid-cols-4 h-16">
           <button
+            type="button"
             onClick={() => setTab("passport")}
             className={`flex flex-col items-center justify-center gap-1 text-[11px] font-bold ${
               tab === "passport" ? "text-[#006EFF]" : "text-[#64748B]"
@@ -715,6 +783,7 @@ export default function PatientDashboard() {
             My Card
           </button>
           <button
+            type="button"
             onClick={() => setTab("timeline")}
             className={`flex flex-col items-center justify-center gap-1 text-[11px] font-bold ${
               tab === "timeline" ? "text-[#006EFF]" : "text-[#64748B]"
@@ -724,6 +793,7 @@ export default function PatientDashboard() {
             Records
           </button>
           <button
+            type="button"
             onClick={() => setTab("ai")}
             className={`flex flex-col items-center justify-center gap-1 text-[11px] font-bold ${
               tab === "ai" ? "text-[#006EFF]" : "text-[#64748B]"
@@ -733,6 +803,7 @@ export default function PatientDashboard() {
             Ask AI
           </button>
           <button
+            type="button"
             onClick={() => setTab("audit")}
             className={`flex flex-col items-center justify-center gap-1 text-[11px] font-bold ${
               tab === "audit" ? "text-[#006EFF]" : "text-[#64748B]"
