@@ -1,12 +1,16 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import {
   Scan,
   CheckCircle,
   FileText,
   WarningCircle,
   Sparkle,
+  FolderOpen,
+  MagnifyingGlass,
+  X,
 } from "@phosphor-icons/react";
 import { createClient } from "@/lib/supabase/client";
 
@@ -26,6 +30,14 @@ type ExtractionRecord = {
   extracted_rows: ExtractedRow[];
   flagged_count: number;
   status: "pending_review" | "verified" | "rejected";
+  patient_id?: string | null;
+};
+
+type LinkedPatient = {
+  id: string;
+  full_name: string;
+  healthpad_id: string;
+  phone: string | null;
 };
 
 export default function ProviderDigitizePage() {
@@ -41,11 +53,35 @@ export default function ProviderDigitizePage() {
   const [auditWarning, setAuditWarning] = useState("");
   const [extraction, setExtraction] = useState<ExtractionRecord | null>(null);
 
+  // Optional patient link state
+  const [patientQuery, setPatientQuery] = useState("");
+  const [patientResults, setPatientResults] = useState<LinkedPatient[]>([]);
+  const [searchingPatient, setSearchingPatient] = useState(false);
+  const [linkedPatient, setLinkedPatient] = useState<LinkedPatient | null>(null);
+
   useEffect(() => {
     return () => {
       if (previewUrl) URL.revokeObjectURL(previewUrl);
     };
   }, [previewUrl]);
+
+  async function handleSearchPatient() {
+    const q = patientQuery.trim();
+    if (!q) return;
+    setSearchingPatient(true);
+    setPatientResults([]);
+
+    const { data } = await supabase
+      .from("patients")
+      .select("id, full_name, healthpad_id, phone")
+      .or(
+        `full_name.ilike.%${q}%,healthpad_id.ilike.%${q}%,phone.ilike.%${q}%`
+      )
+      .limit(5);
+
+    setPatientResults((data as LinkedPatient[]) ?? []);
+    setSearchingPatient(false);
+  }
 
   async function handleExtract() {
     if (!file) return;
@@ -121,6 +157,7 @@ export default function ProviderDigitizePage() {
         extracted_rows: extraction.extracted_rows,
         flagged_count: extraction.flagged_count,
         status: "verified",
+        patient_id: linkedPatient?.id ?? null,
         verified_by: user?.id ?? null,
         verified_at: new Date().toISOString(),
       })
@@ -142,6 +179,7 @@ export default function ProviderDigitizePage() {
         metadata: {
           register_type: extraction.register_type,
           rows_count: extraction.extracted_rows.length,
+          linked_patient_id: linkedPatient?.id ?? null,
         },
       });
 
@@ -154,20 +192,34 @@ export default function ProviderDigitizePage() {
     }
 
     setApproving(false);
-    setExtraction({ ...extraction, status: "verified" });
+    setExtraction({
+      ...extraction,
+      status: "verified",
+      patient_id: linkedPatient?.id ?? null,
+    });
   }
 
   const isImage = file?.type.startsWith("image/");
 
   return (
     <div className="space-y-6">
-      <div>
-        <h2 className="text-xl font-semibold tracking-tight text-[#0A1628]">
-          Photo Register Check
-        </h2>
-        <p className="text-sm text-[#64748B] mt-0.5">
-          Take a photo of ANC, immunisation, OPD, or FP pages and check every row before saving.
-        </p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 className="text-xl font-semibold tracking-tight text-[#0A1628]">
+            Photo Register Check
+          </h2>
+          <p className="text-sm text-[#64748B] mt-0.5">
+            Take a photo of ANC, immunisation, OPD, or FP pages and check every row before saving.
+          </p>
+        </div>
+
+        <Link
+          href="/provider/records"
+          className="inline-flex items-center gap-2 h-9 px-3.5 rounded-lg border border-[#CBD5E1] bg-white text-xs font-semibold text-[#0A1628] hover:border-[#006EFF] hover:text-[#006EFF] transition-colors"
+        >
+          <FolderOpen className="w-4 h-4" />
+          <span>Records Library</span>
+        </Link>
       </div>
 
       {error && (
@@ -284,7 +336,7 @@ export default function ProviderDigitizePage() {
                 No rows were found. Try a brighter, clearer photo.
               </div>
             ) : (
-              <div className="space-y-2.5 max-h-[420px] overflow-y-auto pr-1">
+              <div className="space-y-2.5 max-h-[360px] overflow-y-auto pr-1">
                 {extraction.extracted_rows.map((row, idx) => (
                   <div
                     key={idx}
@@ -338,6 +390,92 @@ export default function ProviderDigitizePage() {
                     )}
                   </div>
                 ))}
+              </div>
+            )}
+
+            {/* Optional: Link entire upload to a single patient */}
+            {extraction && (
+              <div className="pt-3 border-t border-[#E2E8F0] space-y-2">
+                <p className="text-xs font-semibold text-[#0A1628]">
+                  Link to a patient (optional)
+                </p>
+                <p className="text-[11px] text-[#64748B]">
+                  Leave blank for a multi-patient register sheet, or pick one patient so this file shows on their HealthPad timeline.
+                </p>
+
+                {linkedPatient ? (
+                  <div className="flex items-center justify-between p-2.5 rounded-lg bg-[#EFF6FF] border border-[#BFDBFE] text-xs">
+                    <div>
+                      <span className="font-semibold text-[#0A1628]">
+                        {linkedPatient.full_name}
+                      </span>
+                      <span className="ml-2 font-mono text-[11px] text-[#006EFF]">
+                        {linkedPatient.healthpad_id}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setLinkedPatient(null)}
+                      className="text-[#64748B] hover:text-red-600"
+                      aria-label="Remove linked patient"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    <div className="flex gap-2">
+                      <div className="relative flex-1">
+                        <MagnifyingGlass className="w-4 h-4 text-[#64748B] absolute left-2.5 top-1/2 -translate-y-1/2" />
+                        <input
+                          type="text"
+                          value={patientQuery}
+                          onChange={(e) => setPatientQuery(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") {
+                              e.preventDefault();
+                              handleSearchPatient();
+                            }
+                          }}
+                          placeholder="Search name, phone, or HP-XXXX-NG"
+                          className="w-full h-9 pl-8 pr-3 rounded-lg border border-[#CBD5E1] text-xs"
+                        />
+                      </div>
+                      <button
+                        type="button"
+                        onClick={handleSearchPatient}
+                        disabled={searchingPatient}
+                        className="h-9 px-3 rounded-lg border border-[#CBD5E1] bg-white text-xs font-semibold text-[#0A1628] hover:border-[#006EFF]"
+                      >
+                        {searchingPatient ? "..." : "Find"}
+                      </button>
+                    </div>
+
+                    {patientResults.length > 0 && (
+                      <div className="rounded-lg border border-[#E2E8F0] divide-y divide-[#E2E8F0] bg-[#F8FAFC]">
+                        {patientResults.map((p) => (
+                          <button
+                            key={p.id}
+                            type="button"
+                            onClick={() => {
+                              setLinkedPatient(p);
+                              setPatientResults([]);
+                              setPatientQuery("");
+                            }}
+                            className="w-full px-3 py-2 text-left text-xs hover:bg-[#EFF6FF] flex items-center justify-between"
+                          >
+                            <span className="font-medium text-[#0A1628]">
+                              {p.full_name}
+                            </span>
+                            <span className="font-mono text-[11px] text-[#006EFF]">
+                              {p.healthpad_id}
+                            </span>
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
             )}
           </div>
