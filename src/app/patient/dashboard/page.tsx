@@ -13,6 +13,7 @@ import {
   CheckCircle,
   Camera,
   X,
+  FirstAidKit,
   PhoneCall,
   Robot,
   PaperPlaneRight,
