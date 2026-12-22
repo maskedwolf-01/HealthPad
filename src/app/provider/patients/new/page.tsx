@@ -9,6 +9,8 @@ import {
   WarningCircle,
   ArrowRight,
   ShieldWarning,
+  Copy,
+  Check,
 } from "@phosphor-icons/react";
 import { createClient } from "@/lib/supabase/client";
 import {
@@ -38,9 +40,12 @@ function NewPatientForm() {
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
+  const [codeWarning, setCodeWarning] = useState("");
+  const [copiedCode, setCopiedCode] = useState(false);
   const [createdFolder, setCreatedFolder] = useState<{
     id: string;
     healthpadId: string;
+    activationCode?: string;
   } | null>(null);
 
   async function findDuplicates(facilityId: string) {
@@ -64,9 +69,48 @@ function NewPatientForm() {
     return hits;
   }
 
+  async function issueActivationCode(patientId: string): Promise<string | undefined> {
+    try {
+      const res = await fetch("/api/provider/patients/activation-code", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ patient_id: patientId }),
+      });
+      const payload = (await res.json().catch(() => ({}))) as {
+        activation_code?: string;
+        error?: string;
+      };
+      if (!res.ok || !payload.activation_code) {
+        setCodeWarning(
+          payload.error ||
+            "Folder saved, but the one-time portal code could not be issued yet."
+        );
+        return undefined;
+      }
+      return payload.activation_code;
+    } catch {
+      setCodeWarning(
+        "Folder saved, but the one-time portal code could not be issued right now."
+      );
+      return undefined;
+    }
+  }
+
+  async function handleCopyCode(code: string) {
+    try {
+      await navigator.clipboard.writeText(code);
+      setCopiedCode(true);
+      window.setTimeout(() => setCopiedCode(false), 2000);
+    } catch {
+      // Clipboard may be blocked on non-HTTPS or mobile webviews
+    }
+  }
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError("");
+    setCodeWarning("");
+    setCopiedCode(false);
     setCreatedFolder(null);
 
     if (!fullName.trim()) {
@@ -129,16 +173,20 @@ function NewPatientForm() {
       .select("id, healthpad_id")
       .single();
 
-    setSubmitting(false);
-
     if (insertError || !created) {
+      setSubmitting(false);
       setError(insertError?.message || "Could not save the patient folder.");
       return;
     }
 
+    const resolvedHealthpadId = created.healthpad_id || healthpadId;
+    const activationCode = await issueActivationCode(created.id);
+
+    setSubmitting(false);
     setCreatedFolder({
       id: created.id,
-      healthpadId: created.healthpad_id || healthpadId,
+      healthpadId: resolvedHealthpadId,
+      activationCode,
     });
     setFullName("");
     setPhone("");
@@ -160,23 +208,71 @@ function NewPatientForm() {
       </div>
 
       {createdFolder && (
-        <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-between gap-3 text-emerald-900">
-          <div className="flex items-center gap-3">
-            <CheckCircle weight="fill" className="w-5 h-5 text-emerald-600 shrink-0" />
-            <div className="text-sm">
-              <p className="font-semibold">Folder ready</p>
-              <p className="font-mono text-xs mt-0.5">
-                Patient ID: {createdFolder.healthpadId}
-              </p>
+        <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 space-y-3 text-emerald-950">
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex items-start gap-3">
+              <CheckCircle
+                weight="fill"
+                className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5"
+              />
+              <div className="text-sm space-y-1">
+                <p className="font-semibold">Folder ready</p>
+                <p className="font-mono text-xs">
+                  Patient ID: {createdFolder.healthpadId}
+                </p>
+                {createdFolder.activationCode && (
+                  <div className="pt-1 flex flex-wrap items-center gap-2">
+                    <span className="text-xs text-emerald-900">
+                      One-time setup code:
+                    </span>
+                    <code className="px-2 py-0.5 rounded bg-white border border-emerald-300 font-mono text-xs font-bold text-[#0A1628]">
+                      {createdFolder.activationCode}
+                    </code>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        void handleCopyCode(createdFolder.activationCode!)
+                      }
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-700 text-white text-[11px] font-semibold hover:bg-emerald-800"
+                    >
+                      {copiedCode ? (
+                        <>
+                          <Check className="w-3 h-3" />
+                          <span>Copied</span>
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="w-3 h-3" />
+                          <span>Copy</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
+                )}
+              </div>
             </div>
+
+            <Link
+              href={`/provider/patients/${createdFolder.id}`}
+              className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-800 hover:underline shrink-0"
+            >
+              <span>Open Folder</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </Link>
           </div>
-          <Link
-            href={`/provider/patients/${createdFolder.id}`}
-            className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-800 hover:underline shrink-0"
-          >
-            <span>Open Folder</span>
-            <ArrowRight className="w-3.5 h-3.5" />
-          </Link>
+
+          {createdFolder.activationCode && (
+            <p className="text-[11px] text-emerald-900/90 pl-8">
+              Give this code to the patient so they can set their own password on
+              first login. It is shown once and expires after use.
+            </p>
+          )}
+
+          {codeWarning && (
+            <p className="text-[11px] text-amber-900 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+              {codeWarning}
+            </p>
+          )}
         </div>
       )}
 
