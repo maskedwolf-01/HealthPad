@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import {
-  Sparkle,
+  ChatsCircle,
   X,
   PaperPlaneRight,
   ShieldCheck,
@@ -22,10 +22,14 @@ type Props = {
 };
 
 const QUICK_PROMPTS = [
-  "Summarize this month's ANC, FP, IMM, and OPD counts",
-  "Any pending OCR sheets or DHIS2 discrepancies?",
-  "How should staff handle a duplicate folder warning?",
+  "How many ANC, FP, IMM, and OPD visits this month?",
+  "Any pending photo sheets or count differences?",
+  "What do I do if a patient already has a folder?",
 ];
+
+function cleanCaraText(raw: string): string {
+  return raw.replace(/\*\*/g, "").replace(/^\s*[-*]\s+/gm, "• ");
+}
 
 export default function CaraCopilotDrawer({
   open,
@@ -39,7 +43,7 @@ export default function CaraCopilotDrawer({
     {
       id: "welcome",
       role: "cara",
-      text: "I'm Cara, your non-diagnostic records and DHIS2 reporting copilot. Ask me about facility counts, OCR review queues, or reconciliation checks.",
+      text: "Hi, I'm Cara. I can help you check clinic visit counts, photo sheets waiting for review, or monthly report steps. I do not diagnose illness or prescribe medicine.",
     },
   ]);
 
@@ -73,7 +77,7 @@ export default function CaraCopilotDrawer({
       };
 
       if (!res.ok || !data.reply) {
-        setError(data.error || "Cara could not respond.");
+        setError(data.error || "Cara could not reply right now.");
         return;
       }
 
@@ -82,12 +86,14 @@ export default function CaraCopilotDrawer({
         {
           id: `c-${Date.now()}`,
           role: "cara",
-          text: data.reply!,
+          text: cleanCaraText(data.reply!),
         },
       ]);
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : "Network error contacting Cara."
+        err instanceof Error
+          ? err.message
+          : "Network problem reaching Cara. Try again."
       );
     } finally {
       setSending(false);
@@ -100,19 +106,19 @@ export default function CaraCopilotDrawer({
         <div className="px-5 py-4 border-b border-[#E2E8F0] flex items-center justify-between">
           <div className="flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-lg bg-[#EFF6FF] text-[#006EFF] flex items-center justify-center">
-              <Sparkle weight="fill" className="w-4 h-4" />
+              <ChatsCircle weight="fill" className="w-4 h-4" />
             </div>
             <div>
-              <h2 className="text-sm font-bold text-[#0A1628]">Cara Copilot</h2>
+              <h2 className="text-sm font-bold text-[#0A1628]">Cara Help</h2>
               <p className="text-[11px] text-[#64748B]">
-                Records &amp; DHIS2 aid · Non-diagnostic
+                Records &amp; report guide · No medical advice
               </p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close Cara Copilot"
+            aria-label="Close Cara Help"
             className="p-1.5 rounded-lg text-[#64748B] hover:bg-[#F1F5F9] hover:text-[#0A1628]"
           >
             <X className="w-4 h-4" />
@@ -156,7 +162,7 @@ export default function CaraCopilotDrawer({
 
           {sending && (
             <div className="text-[11px] text-[#64748B] px-1">
-              Cara is checking your facility snapshot...
+              Checking your clinic numbers...
             </div>
           )}
         </div>
@@ -173,12 +179,13 @@ export default function CaraCopilotDrawer({
               type="text"
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              placeholder="Ask about counts, OCR flags, or DHIS2..."
+              placeholder="Ask about visits, photo sheets, or monthly reports..."
               className="flex-1 h-10 px-3 rounded-lg border border-[#CBD5E1] bg-white text-xs focus:outline-none focus:border-[#006EFF]"
             />
             <button
               type="submit"
               disabled={sending || !input.trim()}
+              aria-label="Send question"
               className="h-10 px-3.5 rounded-lg bg-[#006EFF] text-white text-xs font-semibold hover:bg-[#0058CC] disabled:opacity-50 inline-flex items-center gap-1"
             >
               <PaperPlaneRight weight="fill" className="w-4 h-4" />
@@ -186,7 +193,7 @@ export default function CaraCopilotDrawer({
           </div>
           <div className="flex items-center gap-1.5 text-[10px] text-[#64748B]">
             <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-            <span>Scoped to your facility · No autonomous medical advice</span>
+            <span>Only uses your clinic&apos;s data · Not for diagnosis</span>
           </div>
         </form>
       </aside>
