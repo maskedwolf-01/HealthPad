@@ -216,15 +216,22 @@ function LoginForm() {
             </form>
           </div>
 
-          <p className="text-center text-xs text-[#475569] shrink-0 pt-1">
-            Setting up a clinic account?{" "}
-            <Link
-              href="/onboarding"
-              className="font-bold text-[#006EFF] hover:underline"
-            >
-              Create staff account
-            </Link>
-          </p>
+<p className="text-center text-xs text-[#475569] shrink-0 pt-1">
+  Patient with a clinic ID?{" "}
+ <Link
+    href="/login/patient"
+    className="font-bold text-[#006EFF] hover:underline"
+  >
+    Patient login
+  </Link>{" "}
+  ·{" "}
+  <Link
+    href="/onboarding"
+    className="font-bold text-[#006EFF] hover:underline"
+  >
+    Create staff account
+  </Link>
+</p>
         </div>
       </div>
     </div>
