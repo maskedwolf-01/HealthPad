@@ -1,8 +1,9 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
-import { Plus, CheckCircle, WarningCircle } from "@phosphor-icons/react";
+import { Plus, CheckCircle, WarningCircle, CloudSlash } from "@phosphor-icons/react";
 import { createClient } from "@/lib/supabase/client";
+import { enqueueMutation } from "@/lib/offline/queue";
 
 export type ServiceType = "ANC" | "FP" | "IMM" | "OPD";
 
@@ -12,6 +13,7 @@ export type EncounterRecord = {
   notes: string | null;
   structured_data?: Record<string, unknown> | null;
   recorded_at: string;
+  queued_offline?: boolean;
 };
 
 type Props = {
@@ -61,6 +63,17 @@ const SERVICE_FIELDS: Record<
   },
 };
 
+function isNetworkFailure(message?: string): boolean {
+  if (!message) return false;
+  const lower = message.toLowerCase();
+  return (
+    lower.includes("failed to fetch") ||
+    lower.includes("network") ||
+    lower.includes("offline") ||
+    lower.includes("load failed")
+  );
+}
+
 export default function EncounterLogger({
   patientId,
   facilityId,
@@ -78,14 +91,24 @@ export default function EncounterLogger({
 
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
-  const [savedNotice, setSavedNotice] = useState(false);
+  const [auditWarning, setAuditWarning] = useState("");
+  const [savedStatus, setSavedStatus] = useState<"none" | "synced" | "queued">("none");
 
   const meta = SERVICE_FIELDS[serviceType];
+
+  function resetForm() {
+    setPrimaryValue("");
+    setSecondaryValue("");
+    setNotes("");
+    setFollowUpDate("");
+    setOpen(false);
+  }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError("");
-    setSavedNotice(false);
+    setAuditWarning("");
+    setSavedStatus("none");
 
     if (!facilityId) {
       setError("Facility context is missing. Reload the workspace.");
@@ -93,16 +116,6 @@ export default function EncounterLogger({
     }
 
     setSaving(true);
-
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-
-    if (!user) {
-      setError("Session expired. Sign in again.");
-      setSaving(false);
-      return;
-    }
 
     const structuredData = {
       primary: primaryValue.trim() || null,
@@ -115,28 +128,87 @@ export default function EncounterLogger({
       [primaryValue.trim(), secondaryValue.trim()].filter(Boolean).join(" · ") ||
       `${serviceType} encounter recorded.`;
 
-    const { data, error: insertError } = await supabase
-      .from("encounters")
-      .insert({
+    const isOffline = typeof navigator !== "undefined" && !navigator.onLine;
+
+    if (isOffline) {
+      const recordedAt = new Date().toISOString();
+      const queuedPayload = {
         facility_id: facilityId,
         patient_id: patientId,
         service_type: serviceType,
         notes: summaryNotes,
         structured_data: structuredData,
-        recorded_by: user.id,
-      })
-      .select("id, service_type, notes, structured_data, recorded_at")
-      .single();
+        recorded_at: recordedAt,
+      };
+      const queued = enqueueMutation("encounters", queuedPayload);
 
-    setSaving(false);
+      onCreated({
+        id: queued.id,
+        service_type: serviceType,
+        notes: summaryNotes,
+        structured_data: structuredData,
+        recorded_at: recordedAt,
+        queued_offline: true,
+      });
 
-    if (insertError || !data) {
-      setError(insertError?.message || "Could not save encounter.");
+      setSaving(false);
+      setSavedStatus("queued");
+      resetForm();
       return;
     }
 
-    // Best-effort NDPA audit log (non-blocking if table/policy differs)
-    await supabase.from("audit_logs").insert({
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+
+    if (!user) {
+      setError("Session expired. Sign in again.");
+      setSaving(false);
+      return;
+    }
+
+    const insertPayload = {
+      facility_id: facilityId,
+      patient_id: patientId,
+      service_type: serviceType,
+      notes: summaryNotes,
+      structured_data: structuredData,
+      recorded_by: user.id,
+    };
+
+    const { data, error: insertError } = await supabase
+      .from("encounters")
+      .insert(insertPayload)
+      .select("id, service_type, notes, structured_data, recorded_at")
+      .single();
+
+    if (insertError || !data) {
+      if (isNetworkFailure(insertError?.message)) {
+        const recordedAt = new Date().toISOString();
+        const queued = enqueueMutation("encounters", {
+          ...insertPayload,
+          recorded_at: recordedAt,
+        });
+        onCreated({
+          id: queued.id,
+          service_type: serviceType,
+          notes: summaryNotes,
+          structured_data: structuredData,
+          recorded_at: recordedAt,
+          queued_offline: true,
+        });
+        setSaving(false);
+        setSavedStatus("queued");
+        resetForm();
+        return;
+      }
+
+      setError(insertError?.message || "Could not save encounter.");
+      setSaving(false);
+      return;
+    }
+
+    const { error: auditError } = await supabase.from("audit_logs").insert({
       facility_id: facilityId,
       actor_id: user.id,
       action: "encounter.created",
@@ -145,22 +217,29 @@ export default function EncounterLogger({
       metadata: { patient_id: patientId, service_type: serviceType },
     });
 
+    if (auditError) {
+      console.warn("[HealthPad] audit_logs insert failed:", auditError.message);
+      setAuditWarning("Visit saved, but NDPA audit log write was rejected.");
+    }
+
+    setSaving(false);
     onCreated(data as EncounterRecord);
-    setPrimaryValue("");
-    setSecondaryValue("");
-    setNotes("");
-    setFollowUpDate("");
-    setSavedNotice(true);
-    setOpen(false);
+    setSavedStatus("synced");
+    resetForm();
   }
 
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        {savedNotice ? (
+        {savedStatus === "synced" ? (
           <span className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700">
             <CheckCircle weight="fill" className="w-4 h-4" />
             Visit added to unified timeline
+          </span>
+        ) : savedStatus === "queued" ? (
+          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-amber-800">
+            <CloudSlash className="w-4 h-4" />
+            Offline: visit queued locally and will sync on reconnect
           </span>
         ) : (
           <span className="text-xs text-[#64748B]">
@@ -171,8 +250,9 @@ export default function EncounterLogger({
         <button
           type="button"
           onClick={() => {
-            setSavedNotice(false);
+            setSavedStatus("none");
             setError("");
+            setAuditWarning("");
             setOpen((prev) => !prev);
           }}
           className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#006EFF] text-white text-xs font-semibold hover:bg-[#0058CC]"
@@ -181,6 +261,13 @@ export default function EncounterLogger({
           <span>{open ? "Close Form" : "Log Visit"}</span>
         </button>
       </div>
+
+      {auditWarning && (
+        <div className="p-2.5 rounded-lg bg-amber-50 border border-amber-200 text-[11px] text-amber-900 flex items-center gap-2">
+          <WarningCircle className="w-4 h-4 shrink-0" />
+          <span>{auditWarning}</span>
+        </div>
+      )}
 
       {open && (
         <form
