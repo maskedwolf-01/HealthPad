@@ -38,6 +38,7 @@ export default function ProviderDigitizePage() {
   const [extracting, setExtracting] = useState(false);
   const [approving, setApproving] = useState(false);
   const [error, setError] = useState("");
+  const [auditWarning, setAuditWarning] = useState("");
   const [extraction, setExtraction] = useState<ExtractionRecord | null>(null);
 
   useEffect(() => {
@@ -49,6 +50,7 @@ export default function ProviderDigitizePage() {
   async function handleExtract() {
     if (!file) return;
     setError("");
+    setAuditWarning("");
     setExtracting(true);
 
     try {
@@ -94,11 +96,20 @@ export default function ProviderDigitizePage() {
   async function handleApprove() {
     if (!extraction) return;
     setError("");
+    setAuditWarning("");
     setApproving(true);
 
     const {
       data: { user },
     } = await supabase.auth.getUser();
+
+    const { data: profile } = user
+      ? await supabase
+          .from("profiles")
+          .select("facility_id")
+          .eq("id", user.id)
+          .maybeSingle()
+      : { data: null };
 
     const { error: updateError } = await supabase
       .from("register_extractions")
@@ -111,13 +122,34 @@ export default function ProviderDigitizePage() {
       })
       .eq("id", extraction.id);
 
-    setApproving(false);
-
     if (updateError) {
+      setApproving(false);
       setError(updateError.message);
       return;
     }
 
+    if (user && profile?.facility_id) {
+      const { error: auditError } = await supabase.from("audit_logs").insert({
+        facility_id: profile.facility_id,
+        actor_id: user.id,
+        action: "register.ocr_verified",
+        entity_type: "register_extraction",
+        entity_id: extraction.id,
+        metadata: {
+          register_type: extraction.register_type,
+          rows_count: extraction.extracted_rows.length,
+        },
+      });
+
+      if (auditError) {
+        console.warn("[HealthPad] audit_logs insert failed:", auditError.message);
+        setAuditWarning(
+          "Tally verified, but NDPA audit log write was rejected."
+        );
+      }
+    }
+
+    setApproving(false);
     setExtraction({ ...extraction, status: "verified" });
   }
 
@@ -138,6 +170,13 @@ export default function ProviderDigitizePage() {
         <div className="p-3.5 rounded-xl bg-red-50 border border-red-200 flex items-start gap-2.5 text-xs text-red-700">
           <WarningCircle className="w-4 h-4 shrink-0 mt-0.5" />
           <span>{error}</span>
+        </div>
+      )}
+
+      {auditWarning && (
+        <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 flex items-center gap-2 text-xs text-amber-900">
+          <WarningCircle className="w-4 h-4 shrink-0" />
+          <span>{auditWarning}</span>
         </div>
       )}
 
@@ -191,6 +230,7 @@ export default function ProviderDigitizePage() {
                 setPreviewUrl(selected ? URL.createObjectURL(selected) : null);
                 setExtraction(null);
                 setError("");
+                setAuditWarning("");
               }}
             />
           </label>
@@ -245,7 +285,7 @@ export default function ProviderDigitizePage() {
                   <div
                     key={idx}
                     className={`rounded-lg border p-3.5 space-y-2 ${
-                      row.needs_review
+                      row.needs_review || row.confidence < 0.8
                         ? "border-amber-300 bg-amber-50/40"
                         : "border-[#E2E8F0] bg-[#F8FAFC]/50"
                     }`}
@@ -263,9 +303,14 @@ export default function ProviderDigitizePage() {
                       <label className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#475569]">
                         <input
                           type="checkbox"
-                          checked={!row.needs_review}
+                          checked={!row.needs_review && row.confidence >= 0.8}
                           onChange={(e) =>
-                            updateRow(idx, { needs_review: !e.target.checked })
+                            updateRow(idx, {
+                              needs_review: !e.target.checked,
+                              ...(e.target.checked
+                                ? { confidence: Math.max(row.confidence, 0.85) }
+                                : {}),
+                            })
                           }
                         />
                         <span>Row OK</span>
