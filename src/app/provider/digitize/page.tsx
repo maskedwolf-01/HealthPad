@@ -65,13 +65,17 @@ export default function ProviderDigitizePage() {
 
       const payload = await res.json();
       if (!res.ok) {
-        setError(payload.error || "Extraction failed.");
+        setError(payload.error || "Could not read this photo.");
         return;
       }
 
       setExtraction(payload.extraction as ExtractionRecord);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Network error during OCR.");
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Network problem while reading the photo. Try again."
+      );
     } finally {
       setExtracting(false);
     }
@@ -144,7 +148,7 @@ export default function ProviderDigitizePage() {
       if (auditError) {
         console.warn("[HealthPad] audit_logs insert failed:", auditError.message);
         setAuditWarning(
-          "Tally verified, but NDPA audit log write was rejected."
+          "Sheet approved, but the activity log could not be written."
         );
       }
     }
@@ -159,10 +163,10 @@ export default function ProviderDigitizePage() {
     <div className="space-y-6">
       <div>
         <h2 className="text-xl font-semibold tracking-tight text-[#0A1628]">
-          AI Register Digitization
+          Photo Register Check
         </h2>
         <p className="text-sm text-[#64748B] mt-0.5">
-          Extract ANC, immunisation, OPD, and family planning sheets with human sign-off.
+          Take a photo of ANC, immunisation, OPD, or FP pages and check every row before saving.
         </p>
       </div>
 
@@ -181,11 +185,11 @@ export default function ProviderDigitizePage() {
       )}
 
       <div className="grid lg:grid-cols-12 gap-4">
-        {/* Left: Source Sheet & Preview */}
+        {/* Left: Paper Photo & Preview */}
         <section className="lg:col-span-5 rounded-xl bg-white border border-[#E2E8F0] p-5 space-y-4">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold uppercase tracking-wider text-[#64748B]">
-              Source Register
+              Paper Page
             </span>
             <select
               value={registerType}
@@ -194,7 +198,7 @@ export default function ProviderDigitizePage() {
               }
               className="h-8 px-2.5 rounded-lg border border-[#CBD5E1] text-xs bg-white"
             >
-              <option value="ANC">ANC Register</option>
+              <option value="ANC">ANC Book</option>
               <option value="IMM">Immunisation Tally</option>
               <option value="OPD">Outpatient (OPD)</option>
               <option value="FP">Family Planning</option>
@@ -212,10 +216,10 @@ export default function ProviderDigitizePage() {
               <>
                 <Scan className="w-7 h-7 text-[#006EFF] mb-2" />
                 <p className="text-xs font-semibold text-[#0A1628]">
-                  {file ? file.name : "Drop scan or click to select register image"}
+                  {file ? file.name : "Tap here to pick a photo or PDF"}
                 </p>
                 <p className="text-[11px] text-[#64748B] mt-1">
-                  PNG, JPG, or PDF · Non-diagnostic OCR staging
+                  PNG, JPG, or PDF · You check it before it saves
                 </p>
               </>
             )}
@@ -242,18 +246,18 @@ export default function ProviderDigitizePage() {
             className="w-full h-10 rounded-lg bg-[#006EFF] text-white text-xs font-semibold hover:bg-[#0058CC] disabled:opacity-50 inline-flex items-center justify-center gap-2"
           >
             <Sparkle className="w-4 h-4" />
-            <span>{extracting ? "Extracting with Gemini..." : "Extract Rows"}</span>
+            <span>{extracting ? "Reading photo..." : "Read Photo Rows"}</span>
           </button>
         </section>
 
-        {/* Right: Side-by-Side Verification Queue */}
+        {/* Right: Check Rows Side-by-Side */}
         <section className="lg:col-span-7 rounded-xl bg-white border border-[#E2E8F0] p-5 flex flex-col justify-between gap-4">
           <div className="space-y-3">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <FileText className="w-4 h-4 text-[#006EFF]" />
                 <span className="text-xs font-semibold uppercase tracking-wider text-[#64748B]">
-                  Human Verification Queue
+                  Check Photo Rows
                 </span>
               </div>
               {extraction && (
@@ -265,19 +269,19 @@ export default function ProviderDigitizePage() {
                   }`}
                 >
                   {extraction.status === "verified"
-                    ? "Verified by Staff"
-                    : `${extraction.flagged_count} Flagged`}
+                    ? "Checked & Saved"
+                    : `${extraction.flagged_count} To Check`}
                 </span>
               )}
             </div>
 
             {!extraction ? (
               <div className="rounded-lg border border-[#E2E8F0] p-8 text-center text-xs text-[#64748B]">
-                Upload a register sheet and run extraction to inspect rows side-by-side.
+                Add a photo of the register page and tap &quot;Read Photo Rows&quot; to check it here.
               </div>
             ) : extraction.extracted_rows.length === 0 ? (
               <div className="rounded-lg border border-[#E2E8F0] p-6 text-center text-xs text-[#64748B]">
-                No structured rows detected. Try a clearer scan or verify manually.
+                No rows were found. Try a brighter, clearer photo.
               </div>
             ) : (
               <div className="space-y-2.5 max-h-[420px] overflow-y-auto pr-1">
@@ -323,13 +327,13 @@ export default function ProviderDigitizePage() {
                       onChange={(e) =>
                         updateRow(idx, { summary: e.target.value })
                       }
-                      placeholder="Extracted visit / dose / notes"
+                      placeholder="Visit, vaccine, or note"
                       className="w-full h-8 px-2.5 rounded border border-[#CBD5E1] bg-white text-xs text-[#0A1628]"
                     />
 
                     {row.review_reason && (
                       <p className="text-[11px] text-amber-800">
-                        Flag: {row.review_reason}
+                        Check: {row.review_reason}
                       </p>
                     )}
                   </div>
@@ -352,12 +356,12 @@ export default function ProviderDigitizePage() {
             <CheckCircle className="w-4 h-4" />
             <span>
               {extraction?.status === "verified"
-                ? "Verified & Saved"
+                ? "Approved & Saved"
                 : extraction && extraction.flagged_count > 0
-                  ? `Resolve ${extraction.flagged_count} Flagged Row(s) First`
+                  ? `Tick ${extraction.flagged_count} Row(s) First`
                   : approving
-                    ? "Saving Sign-Off..."
-                    : "Approve Extracted Tally"}
+                    ? "Saving..."
+                    : "Approve & Save Sheet"}
             </span>
           </button>
         </section>
