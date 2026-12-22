@@ -20,13 +20,13 @@ import EncounterLogger, {
 type PatientRecord = {
   id: string;
   facility_id: string | null;
-  healthpad_id: string | null;
-  full_name: string | null;
-  phone: string | null;
+  hp_id: string;
+  full_name: string;
+  phone_normalized: string | null;
   sex: string | null;
   date_of_birth: string | null;
-  allergies: string[] | null;
-  consent_recorded: boolean | null;
+  allergies: string[];
+  consent_given: boolean;
   created_at: string;
 };
 
@@ -59,7 +59,7 @@ export default function PatientChartPage() {
       const { data: pat, error: patErr } = await supabase
         .from("patients")
         .select(
-          "id, facility_id, healthpad_id, full_name, phone, sex, date_of_birth, allergies, consent_recorded, created_at"
+          "id, facility_id, hp_id, full_name, phone_normalized, sex, date_of_birth, allergies, consent_given, created_at"
         )
         .eq("id", patientId)
         .maybeSingle();
@@ -122,9 +122,7 @@ export default function PatientChartPage() {
     );
   }
 
-  const qrPayload = encodeURIComponent(
-    `HEALTHPAD:${patient.healthpad_id || patient.id}`
-  );
+  const qrPayload = encodeURIComponent(`HEALTHPAD:${patient.hp_id || patient.id}`);
   const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=132x132&data=${qrPayload}`;
 
   return (
@@ -154,7 +152,7 @@ export default function PatientChartPage() {
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
               <span className="font-mono text-xs font-semibold px-2.5 py-1 rounded-md bg-[#EFF6FF] text-[#006EFF]">
-                {patient.healthpad_id || "HP-PENDING-NG"}
+                {patient.hp_id || "HP-PENDING-NG"}
               </span>
               <h2 className="text-xl font-semibold text-[#0A1628] mt-2">
                 {patient.full_name || "Unnamed Patient"}
@@ -162,13 +160,13 @@ export default function PatientChartPage() {
             </div>
             <span
               className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium ${
-                patient.consent_recorded
+                patient.consent_given
                   ? "bg-emerald-50 text-emerald-700"
                   : "bg-amber-50 text-amber-800"
               }`}
             >
               <ShieldCheck className="w-3.5 h-3.5" />
-              {patient.consent_recorded ? "Permission Saved" : "Permission Needed"}
+              {patient.consent_given ? "Permission Saved" : "Permission Needed"}
             </span>
           </div>
 
@@ -176,7 +174,7 @@ export default function PatientChartPage() {
             <div>
               <dt className="text-[#64748B]">Phone</dt>
               <dd className="font-mono font-medium text-[#0A1628] mt-0.5">
-                {patient.phone || "—"}
+                {patient.phone_normalized || "—"}
               </dd>
             </div>
             <div>
@@ -199,7 +197,7 @@ export default function PatientChartPage() {
         <section className="lg:col-span-4 rounded-xl bg-white border border-[#E2E8F0] p-5 flex items-center gap-4">
           <img
             src={qrUrl}
-            alt={`QR for ${patient.healthpad_id || patient.id}`}
+            alt={`QR for ${patient.hp_id || patient.id}`}
             className="w-24 h-24 rounded-lg border border-[#E2E8F0] object-contain shrink-0"
           />
           <div className="space-y-1">
