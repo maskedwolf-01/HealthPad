@@ -1,5 +1,4 @@
 import { NextRequest, NextResponse } from "next/server";
-import { GoogleGenAI, Type } from "@google/genai";
 import { createClient } from "@/lib/supabase/server";
 
 const ALLOWED_TYPES = new Set(["ANC", "IMM", "OPD", "FP"]);
@@ -51,53 +50,69 @@ export async function POST(req: NextRequest) {
     const bytes = Buffer.from(await file.arrayBuffer());
     const base64Data = bytes.toString("base64");
     const mimeType = file.type || "image/jpeg";
-
-    const ai = new GoogleGenAI({ apiKey });
     const model = process.env.GEMINI_MODEL || "gemini-2.5-flash";
 
-    const response = await ai.models.generateContent({
-      model,
-      contents: [
-        {
-          role: "user",
-          parts: [
+    const geminiRes = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contents: [
             {
-              inlineData: {
-                mimeType,
-                data: base64Data,
-              },
-            },
-            {
-              text: `You are an administrative records OCR extractor for a Nigerian Primary Healthcare Centre (PHCC) ${registerType} register. Extract each visible row into structured fields. Do NOT diagnose or prescribe. Mark needs_review=true and add a brief reason whenever handwriting is ambiguous, faded, or missing a key field.`,
+              role: "user",
+              parts: [
+                {
+                  inline_data: {
+                    mime_type: mimeType,
+                    data: base64Data,
+                  },
+                },
+                {
+                  text: `You are an administrative records OCR extractor for a Nigerian Primary Healthcare Centre (PHCC) ${registerType} register. Extract each visible row into structured fields. Do NOT diagnose or prescribe. Mark needs_review=true and add a brief reason whenever handwriting is ambiguous, faded, or missing a key field.`,
+                },
+              ],
             },
           ],
-        },
-      ],
-      config: {
-        responseMimeType: "application/json",
-        responseSchema: {
-          type: Type.OBJECT,
-          properties: {
-            rows: {
-              type: Type.ARRAY,
-              items: {
-                type: Type.OBJECT,
-                properties: {
-                  patient_name: { type: Type.STRING },
-                  healthpad_id: { type: Type.STRING },
-                  summary: { type: Type.STRING },
-                  confidence: { type: Type.NUMBER },
-                  needs_review: { type: Type.BOOLEAN },
-                  review_reason: { type: Type.STRING },
+          generationConfig: {
+            responseMimeType: "application/json",
+            responseSchema: {
+              type: "OBJECT",
+              properties: {
+                rows: {
+                  type: "ARRAY",
+                  items: {
+                    type: "OBJECT",
+                    properties: {
+                      patient_name: { type: "STRING" },
+                      healthpad_id: { type: "STRING" },
+                      summary: { type: "STRING" },
+                      confidence: { type: "NUMBER" },
+                      needs_review: { type: "BOOLEAN" },
+                      review_reason: { type: "STRING" },
+                    },
+                    required: ["patient_name", "summary", "confidence", "needs_review"],
+                  },
                 },
-                required: ["patient_name", "summary", "confidence", "needs_review"],
               },
+              required: ["rows"],
             },
           },
-          required: ["rows"],
-        },
-      },
-    });
+        }),
+      }
+    );
+
+    if (!geminiRes.ok) {
+      const errText = await geminiRes.text();
+      return NextResponse.json(
+        { error: `Gemini OCR failed: ${errText || geminiRes.statusText}` },
+        { status: 502 }
+      );
+    }
+
+    const geminiJson = await geminiRes.json();
+    const rawText =
+      geminiJson.candidates?.[0]?.content?.parts?.[0]?.text || "{}";
 
     let rows: Array<{
       patient_name: string;
@@ -109,7 +124,7 @@ export async function POST(req: NextRequest) {
     }> = [];
 
     try {
-      const parsed = JSON.parse(response.text || "{}");
+      const parsed = JSON.parse(rawText);
       if (Array.isArray(parsed.rows)) {
         rows = parsed.rows;
       }
