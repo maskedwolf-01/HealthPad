@@ -1,9 +1,21 @@
 "use client";
 
-import React, { useState, Suspense } from "react";
+import React, { useMemo, useState, Suspense } from "react";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { UserPlus, CheckCircle, WarningCircle } from "@phosphor-icons/react";
+import {
+  UserPlus,
+  CheckCircle,
+  WarningCircle,
+  ArrowRight,
+  ShieldWarning,
+} from "@phosphor-icons/react";
 import { createClient } from "@/lib/supabase/client";
+import {
+  scoreDuplicateCandidates,
+  type DuplicateHit,
+  type PatientCandidate,
+} from "@/lib/patients/duplicateCheck";
 
 function generateHealthPadId() {
   const num = Math.floor(1000 + Math.random() * 9000);
@@ -12,7 +24,7 @@ function generateHealthPadId() {
 
 function NewPatientForm() {
   const searchParams = useSearchParams();
-  const supabase = createClient();
+  const supabase = useMemo(() => createClient(), []);
 
   const [fullName, setFullName] = useState("");
   const [phone, setPhone] = useState(searchParams.get("q") || "");
@@ -20,14 +32,42 @@ function NewPatientForm() {
   const [dateOfBirth, setDateOfBirth] = useState("");
   const [consentRecorded, setConsentRecorded] = useState(false);
 
+  const [duplicates, setDuplicates] = useState<DuplicateHit[]>([]);
+  const [overrideConfirmed, setOverrideConfirmed] = useState(false);
+  const [checkingDupes, setCheckingDupes] = useState(false);
+
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
-  const [createdId, setCreatedId] = useState<string | null>(null);
+  const [createdFolder, setCreatedFolder] = useState<{
+    id: string;
+    healthpadId: string;
+  } | null>(null);
+
+  async function findDuplicates(facilityId: string) {
+    setCheckingDupes(true);
+    const { data } = await supabase
+      .from("patients")
+      .select("id, healthpad_id, full_name, phone, sex, date_of_birth")
+      .eq("facility_id", facilityId)
+      .limit(200);
+    setCheckingDupes(false);
+
+    const hits = scoreDuplicateCandidates(
+      {
+        fullName: fullName.trim(),
+        phone: phone.trim(),
+        dateOfBirth: dateOfBirth || undefined,
+      },
+      (data as PatientCandidate[]) ?? []
+    );
+    setDuplicates(hits);
+    return hits;
+  }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError("");
-    setCreatedId(null);
+    setCreatedFolder(null);
 
     if (!fullName.trim()) {
       setError("Patient full name is required.");
@@ -61,31 +101,51 @@ function NewPatientForm() {
       return;
     }
 
+    if (!overrideConfirmed) {
+      const hits = await findDuplicates(profile.facility_id);
+      if (hits.length > 0) {
+        setSubmitting(false);
+        setError(
+          "Possible duplicate folders found. Open an existing chart or confirm override to create a new HP ID."
+        );
+        return;
+      }
+    }
+
     const healthpadId = generateHealthPadId();
 
-    const { error: insertError } = await supabase.from("patients").insert({
-      facility_id: profile.facility_id,
-      healthpad_id: healthpadId,
-      full_name: fullName.trim(),
-      phone: phone.trim() || null,
-      sex,
-      date_of_birth: dateOfBirth || null,
-      consent_recorded: true,
-      created_by: user.id,
-    });
+    const { data: created, error: insertError } = await supabase
+      .from("patients")
+      .insert({
+        facility_id: profile.facility_id,
+        healthpad_id: healthpadId,
+        full_name: fullName.trim(),
+        phone: phone.trim() || null,
+        sex,
+        date_of_birth: dateOfBirth || null,
+        consent_recorded: true,
+        created_by: user.id,
+      })
+      .select("id, healthpad_id")
+      .single();
 
     setSubmitting(false);
 
-    if (insertError) {
-      setError(insertError.message);
+    if (insertError || !created) {
+      setError(insertError?.message || "Could not create patient folder.");
       return;
     }
 
-    setCreatedId(healthpadId);
+    setCreatedFolder({
+      id: created.id,
+      healthpadId: created.healthpad_id || healthpadId,
+    });
     setFullName("");
     setPhone("");
     setDateOfBirth("");
     setConsentRecorded(false);
+    setDuplicates([]);
+    setOverrideConfirmed(false);
   }
 
   return (
@@ -99,13 +159,24 @@ function NewPatientForm() {
         </p>
       </div>
 
-      {createdId && (
-        <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center gap-3 text-emerald-900">
-          <CheckCircle weight="fill" className="w-5 h-5 text-emerald-600 shrink-0" />
-          <div className="text-sm">
-            <p className="font-semibold">Patient folder created</p>
-            <p className="font-mono text-xs mt-0.5">Assigned ID: {createdId}</p>
+      {createdFolder && (
+        <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-between gap-3 text-emerald-900">
+          <div className="flex items-center gap-3">
+            <CheckCircle weight="fill" className="w-5 h-5 text-emerald-600 shrink-0" />
+            <div className="text-sm">
+              <p className="font-semibold">Patient folder created</p>
+              <p className="font-mono text-xs mt-0.5">
+                Assigned ID: {createdFolder.healthpadId}
+              </p>
+            </div>
           </div>
+          <Link
+            href={`/provider/patients/${createdFolder.id}`}
+            className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-800 hover:underline shrink-0"
+          >
+            <span>Open Chart</span>
+            <ArrowRight className="w-3.5 h-3.5" />
+          </Link>
         </div>
       )}
 
@@ -113,6 +184,52 @@ function NewPatientForm() {
         <div className="p-3.5 rounded-xl bg-red-50 border border-red-200 flex items-start gap-2.5 text-xs text-red-700">
           <WarningCircle className="w-4 h-4 shrink-0 mt-0.5" />
           <span>{error}</span>
+        </div>
+      )}
+
+      {duplicates.length > 0 && (
+        <div className="rounded-xl bg-amber-50 border border-amber-200 p-4 space-y-3">
+          <div className="flex items-center gap-2 text-xs font-semibold text-amber-900">
+            <ShieldWarning className="w-4 h-4 text-amber-700 shrink-0" />
+            <span>Potential Duplicate Folders ({duplicates.length})</span>
+          </div>
+
+          <div className="divide-y divide-amber-200/80 rounded-lg bg-white border border-amber-200 overflow-hidden">
+            {duplicates.map(({ patient, score, reasons }) => (
+              <Link
+                key={patient.id}
+                href={`/provider/patients/${patient.id}`}
+                className="p-3 flex items-center justify-between gap-3 hover:bg-amber-50/40"
+              >
+                <div className="min-w-0">
+                  <p className="text-xs font-semibold text-[#0A1628] truncate">
+                    {patient.full_name || "Unnamed Patient"} ·{" "}
+                    <span className="font-mono text-[#006EFF]">
+                      {patient.healthpad_id || patient.id}
+                    </span>
+                  </p>
+                  <p className="text-[11px] text-[#64748B]">
+                    {reasons.join(" · ")} · {patient.phone || "No phone"}
+                  </p>
+                </div>
+                <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 text-[10px] font-bold shrink-0">
+                  {score}% match
+                </span>
+              </Link>
+            ))}
+          </div>
+
+          <label className="flex items-center gap-2 text-xs text-amber-950">
+            <input
+              type="checkbox"
+              checked={overrideConfirmed}
+              onChange={(e) => setOverrideConfirmed(e.target.checked)}
+              className="rounded border-amber-400"
+            />
+            <span>
+              I verified these are different people; allow creating a separate HP ID.
+            </span>
+          </label>
         </div>
       )}
 
@@ -128,7 +245,10 @@ function NewPatientForm() {
             type="text"
             required
             value={fullName}
-            onChange={(e) => setFullName(e.target.value)}
+            onChange={(e) => {
+              setFullName(e.target.value);
+              setOverrideConfirmed(false);
+            }}
             placeholder="e.g. Folake Adeyemi"
             className="w-full h-11 px-3.5 rounded-lg border border-[#CBD5E1] text-sm focus:outline-none focus:border-[#006EFF]"
           />
@@ -140,7 +260,10 @@ function NewPatientForm() {
             <input
               type="tel"
               value={phone}
-              onChange={(e) => setPhone(e.target.value)}
+              onChange={(e) => {
+                setPhone(e.target.value);
+                setOverrideConfirmed(false);
+              }}
               placeholder="0803 000 0000"
               className="w-full h-11 px-3.5 rounded-lg border border-[#CBD5E1] text-sm focus:outline-none focus:border-[#006EFF]"
             />
@@ -165,7 +288,10 @@ function NewPatientForm() {
             <input
               type="date"
               value={dateOfBirth}
-              onChange={(e) => setDateOfBirth(e.target.value)}
+              onChange={(e) => {
+                setDateOfBirth(e.target.value);
+                setOverrideConfirmed(false);
+              }}
               className="w-full h-11 px-3 rounded-lg border border-[#CBD5E1] text-sm focus:outline-none focus:border-[#006EFF]"
             />
           </div>
@@ -186,11 +312,17 @@ function NewPatientForm() {
 
         <button
           type="submit"
-          disabled={submitting}
+          disabled={submitting || checkingDupes}
           className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#006EFF] text-white text-xs font-semibold hover:bg-[#0058CC] disabled:opacity-60"
         >
           <UserPlus className="w-4 h-4" />
-          <span>{submitting ? "Creating..." : "Create HP ID & Folder"}</span>
+          <span>
+            {checkingDupes
+              ? "Checking duplicates..."
+              : submitting
+                ? "Creating..."
+                : "Create HP ID & Folder"}
+          </span>
         </button>
       </form>
     </div>
