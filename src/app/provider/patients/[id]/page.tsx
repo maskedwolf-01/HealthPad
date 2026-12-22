@@ -67,7 +67,7 @@ export default function PatientChartPage() {
       if (!active) return;
 
       if (patErr || !pat) {
-        setError(patErr?.message || "Patient folder not found in your facility.");
+        setError(patErr?.message || "Could not find this folder in your clinic.");
         setLoading(false);
         return;
       }
@@ -85,7 +85,7 @@ export default function PatientChartPage() {
       setLoading(false);
     }
 
-    loadChart();
+    void loadChart();
     return () => {
       active = false;
     };
@@ -99,7 +99,7 @@ export default function PatientChartPage() {
   if (loading) {
     return (
       <div className="text-xs text-[#64748B] py-12 text-center">
-        Loading unified patient chart...
+        Opening patient folder...
       </div>
     );
   }
@@ -109,14 +109,14 @@ export default function PatientChartPage() {
       <div className="rounded-xl bg-white border border-[#E2E8F0] p-6 space-y-3">
         <div className="flex items-center gap-2 text-red-700 text-sm font-semibold">
           <WarningCircle className="w-4 h-4" />
-          <span>{error || "Patient record unavailable"}</span>
+          <span>{error || "Folder not available"}</span>
         </div>
         <Link
           href="/provider/scan"
           className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#006EFF] hover:underline"
         >
           <ArrowLeft className="w-3.5 h-3.5" />
-          <span>Back to QR Scan &amp; Lookup</span>
+          <span>Back to Find Patient</span>
         </Link>
       </div>
     );
@@ -135,7 +135,7 @@ export default function PatientChartPage() {
           className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#475569] hover:text-[#0A1628]"
         >
           <ArrowLeft className="w-3.5 h-3.5" />
-          <span>Back to Lookup</span>
+          <span>Back to Search</span>
         </Link>
 
         <button
@@ -168,7 +168,7 @@ export default function PatientChartPage() {
               }`}
             >
               <ShieldCheck className="w-3.5 h-3.5" />
-              {patient.consent_recorded ? "NDPA Consent Logged" : "Consent Pending"}
+              {patient.consent_recorded ? "Permission Saved" : "Permission Needed"}
             </span>
           </div>
 
@@ -180,17 +180,17 @@ export default function PatientChartPage() {
               </dd>
             </div>
             <div>
-              <dt className="text-[#64748B]">Sex / DOB</dt>
+              <dt className="text-[#64748B]">Sex / Birth Date</dt>
               <dd className="font-medium text-[#0A1628] mt-0.5">
                 {patient.sex || "—"} · {patient.date_of_birth || "—"}
               </dd>
             </div>
             <div>
-              <dt className="text-[#64748B]">Allergies</dt>
+              <dt className="text-[#64748B]">Known Allergies</dt>
               <dd className="font-medium text-[#0A1628] mt-0.5">
                 {patient.allergies && patient.allergies.length > 0
                   ? patient.allergies.join(", ")
-                  : "None recorded"}
+                  : "None noted"}
               </dd>
             </div>
           </dl>
@@ -205,27 +205,27 @@ export default function PatientChartPage() {
           <div className="space-y-1">
             <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0A1628]">
               <QrCode className="w-4 h-4 text-[#006EFF]" />
-              <span>Lifelong Card QR</span>
+              <span>Patient Card QR</span>
             </div>
             <p className="text-[11px] text-[#64748B] leading-relaxed">
-              Scan at reception or cross-facility triage to pull this unified timeline.
+              Scan this code on the next visit to bring up past visits fast.
             </p>
           </div>
         </section>
       </div>
 
-      {/* Multi-Service Encounter Logger */}
+      {/* Visit Logger */}
       <EncounterLogger
         patientId={patient.id}
         facilityId={patient.facility_id}
         onCreated={(enc) => setEncounters((prev) => [enc, ...prev])}
       />
 
-      {/* Unified Multi-Service Timeline */}
+      {/* Visit History */}
       <section className="rounded-xl bg-white border border-[#E2E8F0] overflow-hidden">
         <div className="px-5 py-3.5 border-b border-[#E2E8F0] flex flex-wrap items-center justify-between gap-3">
           <h3 className="text-xs font-semibold uppercase tracking-wider text-[#64748B]">
-            Unified Care Timeline ({filteredEncounters.length})
+            Past Visits ({filteredEncounters.length})
           </h3>
           <div className="flex flex-wrap gap-1.5">
             {["ALL", "ANC", "FP", "IMM", "OPD"].map((tab) => (
@@ -239,7 +239,7 @@ export default function PatientChartPage() {
                     : "bg-white text-[#475569] border-[#E2E8F0] hover:bg-[#F8FAFC]"
                 }`}
               >
-                {tab}
+                {tab === "ALL" ? "All" : tab}
               </button>
             ))}
           </div>
@@ -247,7 +247,7 @@ export default function PatientChartPage() {
 
         {filteredEncounters.length === 0 ? (
           <div className="p-8 text-center text-xs text-[#64748B]">
-            No encounters logged under this filter yet.
+            No visits in this group yet.
           </div>
         ) : (
           <div className="divide-y divide-[#E2E8F0]">
@@ -275,6 +275,11 @@ export default function PatientChartPage() {
                       >
                         {enc.service_type}
                       </span>
+                      {enc.queued_offline && (
+                        <span className="px-2 py-0.5 rounded bg-amber-50 border border-amber-200 text-[10px] font-semibold text-amber-800">
+                          Waiting to sync
+                        </span>
+                      )}
                       {primary && (
                         <span className="px-2 py-0.5 rounded bg-[#F8FAFC] border border-[#E2E8F0] text-[11px] font-medium text-[#0A1628]">
                           {primary}
@@ -287,12 +292,12 @@ export default function PatientChartPage() {
                       )}
                       {followUp && (
                         <span className="px-2 py-0.5 rounded bg-amber-50 border border-amber-200 text-[11px] font-mono text-amber-800">
-                          Follow-up: {followUp}
+                          Return: {followUp}
                         </span>
                       )}
                     </div>
                     <p className="text-sm text-[#0A1628]">
-                      {enc.notes || "Structured visit recorded."}
+                      {enc.notes || "Visit saved."}
                     </p>
                   </div>
                   <span className="inline-flex items-center gap-1 text-[11px] font-mono text-[#64748B] shrink-0">
