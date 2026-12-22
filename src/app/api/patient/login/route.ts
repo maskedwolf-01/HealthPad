@@ -23,9 +23,6 @@ export async function POST(req: Request) {
   }
 
   const supabase = await createClient();
-
-  // Replace with your Postgres SECURITY DEFINER RPC (e.g. verify_patient_credentials)
-  // Expected return: { ok: boolean, must_set_password?: boolean, patient_id?: string, hp_id?: string }
   const { data, error } = await supabase.rpc("verify_patient_credentials", {
     p_hp_id: hpId,
     p_password: password,
@@ -45,7 +42,7 @@ export async function POST(req: Request) {
   if (result?.must_set_password) {
     return NextResponse.json(
       {
-        error: "First-time login: set your password using your clinic activation code.",
+        error: "First time? Use your 6-digit clinic code to set a password.",
         requires_activation: true,
       },
       { status: 403 }
