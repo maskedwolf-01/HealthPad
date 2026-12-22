@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, Suspense } from "react";
+import React, { useMemo, useState, Suspense } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
@@ -19,13 +19,21 @@ const STAFF_ROLES = new Set([
   "clerk",
   "nurse",
   "clinician",
+  "data_officer",
   "facility_head",
 ]);
+
+function getSafeNextPath(raw: string | null): string | null {
+  if (!raw) return null;
+  const trimmed = raw.trim();
+  if (!trimmed.startsWith("/") || trimmed.startsWith("//")) return null;
+  return trimmed;
+}
 
 function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const supabase = createClient();
+  const supabase = useMemo(() => createClient(), []);
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -35,36 +43,45 @@ function LoginForm() {
 
   async function handleLogin(e: React.FormEvent) {
     e.preventDefault();
+    if (loading) return;
+
     setError("");
     setLoading(true);
 
-    const { data, error: authError } = await supabase.auth.signInWithPassword({
-      email,
-      password,
-    });
+    try {
+      const { data, error: authError } = await supabase.auth.signInWithPassword({
+        email: email.trim(),
+        password,
+      });
 
-    if (authError || !data.user) {
-      setError(authError?.message || "Invalid email or password.");
+      if (authError || !data.user) {
+        setError(authError?.message || "Invalid email or password.");
+        return;
+      }
+
+      const { data: profile } = await supabase
+        .from("profiles")
+        .select("role, facility_id")
+        .eq("id", data.user.id)
+        .maybeSingle();
+
+      const nextPath = getSafeNextPath(searchParams.get("next"));
+      let target = "/patient/dashboard";
+
+      if (nextPath) {
+        target = nextPath;
+      } else if (profile?.role && STAFF_ROLES.has(profile.role)) {
+        target = profile.facility_id ? "/provider" : "/onboarding";
+      }
+
+      router.refresh();
+      router.replace(target);
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : "Could not complete sign in.";
+      setError(message);
+    } finally {
       setLoading(false);
-      return;
-    }
-
-    const { data: profile } = await supabase
-      .from("profiles")
-      .select("role")
-      .eq("id", data.user.id)
-      .single();
-
-    const nextPath = searchParams.get("next");
-    if (nextPath && nextPath.startsWith("/")) {
-      router.push(nextPath);
-      return;
-    }
-
-    if (profile?.role && STAFF_ROLES.has(profile.role)) {
-      router.push("/provider/scan");
-    } else {
-      router.push("/patient/dashboard");
     }
   }
 
@@ -136,7 +153,9 @@ function LoginForm() {
 
             <form onSubmit={handleLogin} className="space-y-3.5">
               <div className="space-y-1">
-                <label className="text-xs font-semibold text-[#0A1628]">Email</label>
+                <label className="text-xs font-semibold text-[#0A1628]">
+                  Email
+                </label>
                 <div className="relative">
                   <EnvelopeSimple
                     weight="duotone"
@@ -145,6 +164,7 @@ function LoginForm() {
                   <input
                     type="email"
                     required
+                    autoComplete="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="clerk@phcc.gov.ng"
@@ -154,7 +174,9 @@ function LoginForm() {
               </div>
 
               <div className="space-y-1">
-                <label className="text-xs font-semibold text-[#0A1628]">Password</label>
+                <label className="text-xs font-semibold text-[#0A1628]">
+                  Password
+                </label>
                 <div className="relative">
                   <LockSimple
                     weight="duotone"
@@ -163,6 +185,7 @@ function LoginForm() {
                   <input
                     type={showPassword ? "text" : "password"}
                     required
+                    autoComplete="current-password"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="Enter password"
@@ -174,7 +197,11 @@ function LoginForm() {
                     className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[#64748B] hover:text-[#0A1628]"
                     aria-label="Toggle password visibility"
                   >
-                    {showPassword ? <EyeSlash className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    {showPassword ? (
+                      <EyeSlash className="w-4 h-4" />
+                    ) : (
+                      <Eye className="w-4 h-4" />
+                    )}
                   </button>
                 </div>
               </div>
@@ -191,7 +218,10 @@ function LoginForm() {
 
           <p className="text-center text-xs text-[#475569] shrink-0 pt-1">
             Setting up a clinic account?{" "}
-            <Link href="/signup?role=provider" className="font-bold text-[#006EFF] hover:underline">
+            <Link
+              href="/onboarding"
+              className="font-bold text-[#006EFF] hover:underline"
+            >
               Create staff account
             </Link>
           </p>
