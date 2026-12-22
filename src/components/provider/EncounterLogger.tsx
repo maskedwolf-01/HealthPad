@@ -34,32 +34,32 @@ const SERVICE_FIELDS: Record<
   }
 > = {
   ANC: {
-    primaryLabel: "Gestational Age / Visit #",
+    primaryLabel: "Weeks Pregnant / Visit #",
     primaryPlaceholder: "e.g. 24 weeks · ANC 2",
-    secondaryLabel: "BP / Risk Flag",
-    secondaryPlaceholder: "e.g. 118/74 mmHg · Low risk",
-    notesPlaceholder: "Fetal heart rate, iron/folate issued, return date...",
+    secondaryLabel: "BP / Check Note",
+    secondaryPlaceholder: "e.g. 118/74 mmHg · Normal",
+    notesPlaceholder: "Heartbeat, iron/folate given, next visit...",
   },
   FP: {
-    primaryLabel: "Method / Regimen",
+    primaryLabel: "Method Given",
     primaryPlaceholder: "e.g. DMPA-SC / Implant",
-    secondaryLabel: "Counselling & Side Effects",
-    secondaryPlaceholder: "e.g. Informed consent logged, no complaints",
-    notesPlaceholder: "Next appointment date, supply quantity...",
+    secondaryLabel: "Talked Through & Reactions",
+    secondaryPlaceholder: "e.g. Explained options, no complaints",
+    notesPlaceholder: "Next return date, packs given...",
   },
   IMM: {
     primaryLabel: "Vaccine / Dose",
     primaryPlaceholder: "e.g. Penta 3 / Measles 1",
-    secondaryLabel: "Batch / Site",
+    secondaryLabel: "Spot / Batch",
     secondaryPlaceholder: "e.g. Left thigh · Batch B-409",
-    notesPlaceholder: "AEFI check, next schedule milestone...",
+    notesPlaceholder: "Reaction check, next vaccine date...",
   },
   OPD: {
-    primaryLabel: "Presenting Complaint / Triage",
-    primaryPlaceholder: "e.g. Fever 38.1°C, 2 days",
-    secondaryLabel: "Vitals / Referral",
-    secondaryPlaceholder: "e.g. SpO2 98% · Treated at PHCC",
-    notesPlaceholder: "Summary notes, medication dispensed, follow-up...",
+    primaryLabel: "Main Complaint",
+    primaryPlaceholder: "e.g. Fever, 2 days",
+    secondaryLabel: "Vitals / Sent Elsewhere",
+    secondaryPlaceholder: "e.g. Normal oxygen · Treated here",
+    notesPlaceholder: "Short notes, drugs given, return date...",
   },
 };
 
@@ -111,7 +111,7 @@ export default function EncounterLogger({
     setSavedStatus("none");
 
     if (!facilityId) {
-      setError("Facility context is missing. Reload the workspace.");
+      setError("Clinic info is missing. Refresh the page.");
       return;
     }
 
@@ -126,7 +126,7 @@ export default function EncounterLogger({
     const summaryNotes =
       notes.trim() ||
       [primaryValue.trim(), secondaryValue.trim()].filter(Boolean).join(" · ") ||
-      `${serviceType} encounter recorded.`;
+      `${serviceType} visit saved.`;
 
     const isOffline = typeof navigator !== "undefined" && !navigator.onLine;
 
@@ -162,7 +162,7 @@ export default function EncounterLogger({
     } = await supabase.auth.getUser();
 
     if (!user) {
-      setError("Session expired. Sign in again.");
+      setError("Your sign-in timed out. Please sign in again.");
       setSaving(false);
       return;
     }
@@ -203,7 +203,7 @@ export default function EncounterLogger({
         return;
       }
 
-      setError(insertError?.message || "Could not save encounter.");
+      setError(insertError?.message || "Could not save this visit.");
       setSaving(false);
       return;
     }
@@ -219,7 +219,7 @@ export default function EncounterLogger({
 
     if (auditError) {
       console.warn("[HealthPad] audit_logs insert failed:", auditError.message);
-      setAuditWarning("Visit saved, but NDPA audit log write was rejected.");
+      setAuditWarning("Visit saved, but the activity log could not be written.");
     }
 
     setSaving(false);
@@ -234,16 +234,16 @@ export default function EncounterLogger({
         {savedStatus === "synced" ? (
           <span className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700">
             <CheckCircle weight="fill" className="w-4 h-4" />
-            Visit added to unified timeline
+            Visit added to folder
           </span>
         ) : savedStatus === "queued" ? (
           <span className="inline-flex items-center gap-1.5 text-xs font-medium text-amber-800">
             <CloudSlash className="w-4 h-4" />
-            Offline: visit queued locally and will sync on reconnect
+            No internet: saved on this device and will sync later
           </span>
         ) : (
           <span className="text-xs text-[#64748B]">
-            Log ANC, Family Planning, Immunisation, or OPD visits directly to this chart.
+            Add an ANC, Family Planning, Immunisation, or OPD visit to this folder.
           </span>
         )}
 
@@ -258,7 +258,7 @@ export default function EncounterLogger({
           className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#006EFF] text-white text-xs font-semibold hover:bg-[#0058CC]"
         >
           <Plus weight="bold" className="w-3.5 h-3.5" />
-          <span>{open ? "Close Form" : "Log Visit"}</span>
+          <span>{open ? "Close" : "Add Visit"}</span>
         </button>
       </div>
 
@@ -276,7 +276,7 @@ export default function EncounterLogger({
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-xs font-semibold uppercase tracking-wider text-[#64748B]">
-              New Clinical Encounter
+              New Visit
             </span>
 
             <div className="flex flex-wrap gap-1.5">
@@ -335,7 +335,7 @@ export default function EncounterLogger({
           <div className="grid sm:grid-cols-3 gap-3.5">
             <div className="sm:col-span-2 space-y-1">
               <label className="text-xs font-semibold text-[#0A1628]">
-                Encounter Notes
+                Notes
               </label>
               <input
                 type="text"
@@ -348,7 +348,7 @@ export default function EncounterLogger({
 
             <div className="space-y-1">
               <label className="text-xs font-semibold text-[#0A1628]">
-                Follow-Up Date
+                Next Visit Date
               </label>
               <input
                 type="date"
