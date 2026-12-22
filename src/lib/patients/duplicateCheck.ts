@@ -1,7 +1,9 @@
 export type PatientCandidate = {
   id: string;
+  hp_id?: string | null;
   healthpad_id?: string | null;
   full_name?: string | null;
+  phone_normalized?: string | null;
   phone?: string | null;
   sex?: string | null;
   date_of_birth?: string | null;
@@ -35,6 +37,7 @@ function tokenizeName(name?: string | null): Set<string> {
 
 export function scoreDuplicateCandidates(
   input: {
+    hpId?: string;
     healthpadId?: string;
     fullName: string;
     phone?: string;
@@ -42,7 +45,7 @@ export function scoreDuplicateCandidates(
   },
   candidates: PatientCandidate[]
 ): DuplicateHit[] {
-  const targetId = (input.healthpadId || "").trim().toUpperCase();
+  const targetId = (input.hpId || input.healthpadId || "").trim().toUpperCase();
   const targetPhone = normalizePhone(input.phone);
   const targetTokens = tokenizeName(input.fullName);
   const targetDob = (input.dateOfBirth || "").trim();
@@ -53,16 +56,13 @@ export function scoreDuplicateCandidates(
     let score = 0;
     const reasons: string[] = [];
 
-    if (
-      targetId &&
-      candidate.healthpad_id &&
-      candidate.healthpad_id.toUpperCase() === targetId
-    ) {
+    const candId = (candidate.hp_id || candidate.healthpad_id || "").toUpperCase();
+    if (targetId && candId && candId === targetId) {
       score += 100;
       reasons.push("Exact HP ID match");
     }
 
-    const candPhone = normalizePhone(candidate.phone);
+    const candPhone = normalizePhone(candidate.phone_normalized || candidate.phone);
     if (targetPhone && candPhone && targetPhone === candPhone) {
       score += 55;
       reasons.push("Same phone number");
@@ -74,7 +74,8 @@ export function scoreDuplicateCandidates(
       for (const tok of targetTokens) {
         if (candTokens.has(tok)) overlap += 1;
       }
-      const ratio = overlap / Math.max(targetTokens.size, candTokens.size);
+      // Divide by min token count so "First Last" still matches "First Middle Last"
+      const ratio = overlap / Math.min(targetTokens.size, candTokens.size);
       if (ratio >= 0.5) {
         score += Math.round(ratio * 40);
         reasons.push("Similar name");
