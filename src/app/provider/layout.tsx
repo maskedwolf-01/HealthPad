@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -15,8 +15,10 @@ import {
   List,
   X,
   Hospital,
+  Sparkle,
 } from "@phosphor-icons/react";
 import { createClient } from "@/lib/supabase/client";
+import CaraCopilotDrawer from "@/components/provider/CaraCopilotDrawer";
 
 type StaffProfile = {
   id: string;
@@ -26,6 +28,10 @@ type StaffProfile = {
   facility_id: string | null;
   facility_code: string | null;
   facility_name: string | null;
+  has_quick_pin: boolean;
+};
+
+type ProfileRow = Omit<StaffProfile, "has_quick_pin"> & {
   quick_pin_hash: string | null;
 };
 
@@ -65,12 +71,13 @@ export default function ProviderLayout({
 }) {
   const pathname = usePathname();
   const router = useRouter();
-  const supabase = createClient();
+  const supabase = useMemo(() => createClient(), []);
 
   const [profile, setProfile] = useState<StaffProfile | null>(null);
   const [facility, setFacility] = useState<FacilityMeta | null>(null);
   const [loading, setLoading] = useState(true);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [caraOpen, setCaraOpen] = useState(false);
 
   const [deskLocked, setDeskLocked] = useState(false);
   const [pinInput, setPinInput] = useState("");
@@ -105,7 +112,17 @@ export default function ProviderLayout({
         return;
       }
 
-      setProfile(prof);
+      const row = prof as ProfileRow;
+      setProfile({
+        id: row.id,
+        full_name: row.full_name,
+        email: row.email,
+        role: row.role,
+        facility_id: row.facility_id,
+        facility_code: row.facility_code,
+        facility_name: row.facility_name,
+        has_quick_pin: Boolean(row.quick_pin_hash),
+      });
 
       const { data: fac } = await supabase
         .from("facilities")
@@ -119,7 +136,7 @@ export default function ProviderLayout({
       setLoading(false);
     }
 
-    loadWorkspace();
+    void loadWorkspace();
     return () => {
       active = false;
     };
@@ -194,7 +211,7 @@ export default function ProviderLayout({
         </button>
       </div>
 
-      {/* Compact facility & staff card (stacked so code & role never clip) */}
+      {/* Compact facility & staff card */}
       <div className="px-3 pt-3 pb-2">
         <div className="rounded-xl bg-white/[0.04] border border-white/10 p-3 space-y-2">
           <div className="flex items-center gap-2.5">
@@ -294,7 +311,7 @@ export default function ProviderLayout({
           </span>
           <button
             type="button"
-            onClick={handleSignOut}
+            onClick={() => void handleSignOut()}
             className="inline-flex items-center gap-1 text-slate-400 hover:text-white"
             title="Sign out"
           >
@@ -343,6 +360,15 @@ export default function ProviderLayout({
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setCaraOpen(true)}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border border-[#BFDBFE] bg-[#EFF6FF] text-[#006EFF] hover:bg-[#DBEAFE]"
+            >
+              <Sparkle weight="fill" className="w-3.5 h-3.5" />
+              <span>Cara</span>
+            </button>
+
             {facility?.shared_device && (
               <button
                 type="button"
@@ -357,6 +383,7 @@ export default function ProviderLayout({
                 <span>Lock Desk</span>
               </button>
             )}
+
             <Link
               href="/provider/patients/new"
               className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-[#006EFF] text-white hover:bg-[#0058CC]"
@@ -370,6 +397,8 @@ export default function ProviderLayout({
           {children}
         </main>
       </div>
+
+      <CaraCopilotDrawer open={caraOpen} onClose={() => setCaraOpen(false)} />
 
       {deskLocked && (
         <div className="fixed inset-0 z-50 bg-[#0A1628]/70 backdrop-blur-[2px] flex items-center justify-center p-4">
@@ -388,7 +417,7 @@ export default function ProviderLayout({
               </div>
             </div>
 
-            {!profile?.quick_pin_hash ? (
+            {!profile?.has_quick_pin ? (
               <div className="space-y-3 text-xs text-[#475569]">
                 <p className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-800">
                   No 4-digit shift PIN is configured yet. Set one in{" "}
@@ -403,7 +432,7 @@ export default function ProviderLayout({
                 </p>
                 <button
                   type="button"
-                  onClick={handleSignOut}
+                  onClick={() => void handleSignOut()}
                   className="w-full h-9 rounded-lg bg-[#0A1628] text-white font-medium"
                 >
                   Switch staff account
@@ -437,7 +466,7 @@ export default function ProviderLayout({
                 </button>
                 <button
                   type="button"
-                  onClick={handleSignOut}
+                  onClick={() => void handleSignOut()}
                   className="w-full text-xs text-[#64748B] hover:text-[#0A1628]"
                 >
                   Sign in with another account
