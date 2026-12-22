@@ -29,6 +29,14 @@ type StaffRow = {
   quick_pin_hash: string | null;
 };
 
+const ROLE_LABELS: Record<string, string> = {
+  facility_head: "Officer-in-Charge",
+  clerk: "Records Clerk",
+  nurse: "CHEW / Nurse",
+  clinician: "Clinician",
+  data_officer: "Records & Reports Officer",
+};
+
 export default function ProviderStaffPage() {
   const supabase = useMemo(() => createClient(), []);
 
@@ -116,7 +124,7 @@ export default function ProviderStaffPage() {
     setCreatingInvite(false);
 
     if (!res.ok || !data.code) {
-      setInviteError(data.error || "Could not generate join code.");
+      setInviteError(data.error || "Could not create a join code.");
       return;
     }
 
@@ -126,7 +134,7 @@ export default function ProviderStaffPage() {
   function handleCopyInvite() {
     if (!generatedCode) return;
     const shareUrl = `${window.location.origin}/join?code=${generatedCode}`;
-    navigator.clipboard.writeText(shareUrl);
+    void navigator.clipboard.writeText(shareUrl);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   }
@@ -135,7 +143,7 @@ export default function ProviderStaffPage() {
     e.preventDefault();
     setPinStatus("");
     if (!/^\d{4}$/.test(pin)) {
-      setPinStatus("PIN must be exactly 4 digits.");
+      setPinStatus("Enter 4 numbers only.");
       return;
     }
 
@@ -151,7 +159,7 @@ export default function ProviderStaffPage() {
     }
 
     setPin("");
-    setPinStatus("4-digit shift PIN saved.");
+    setPinStatus("Shift PIN saved.");
     setStaff((prev) =>
       prev.map((m) => (m.id === currentUserId ? { ...m, has_pin: true } : m))
     );
@@ -164,10 +172,10 @@ export default function ProviderStaffPage() {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-[#0A1628]">
-            Staff &amp; Facility Invites
+            Clinic Team &amp; Invites
           </h1>
           <p className="text-sm text-[#475569]">
-            Issue one-time join codes for your PHCC team and manage shift PIN locks.
+            Add staff with a one-time code and set a quick PIN for shared tablets.
           </p>
         </div>
       </div>
@@ -178,14 +186,13 @@ export default function ProviderStaffPage() {
           <div className="flex items-center gap-2.5">
             <Key weight="duotone" className="w-5 h-5 text-[#006EFF]" />
             <h2 className="text-base font-bold text-[#0A1628]">
-              Generate Staff Join Code
+              Invite a Staff Member
             </h2>
           </div>
 
           {!isHead ? (
             <p className="text-sm text-[#64748B] bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl p-4">
-              Only the Officer-in-Charge (<code>facility_head</code>) can issue
-              new join codes for this facility.
+              Only the Officer-in-Charge can create join codes for this clinic.
             </p>
           ) : (
             <form onSubmit={handleGenerateInvite} className="space-y-4">
@@ -198,7 +205,7 @@ export default function ProviderStaffPage() {
               <div className="grid sm:grid-cols-2 gap-4">
                 <div className="space-y-1">
                   <label className="text-xs font-semibold text-[#0A1628]">
-                    Assigned Role
+                    Role
                   </label>
                   <select
                     value={inviteRole}
@@ -208,13 +215,13 @@ export default function ProviderStaffPage() {
                     <option value="clerk">Records Clerk</option>
                     <option value="nurse">CHEW / Nurse</option>
                     <option value="clinician">Clinician</option>
-                    <option value="data_officer">M&amp;E / DHIS2 Officer</option>
+                    <option value="data_officer">Records &amp; Reports Officer</option>
                   </select>
                 </div>
 
                 <div className="space-y-1">
                   <label className="text-xs font-semibold text-[#0A1628]">
-                    Expires In
+                    Valid For
                   </label>
                   <select
                     value={expiresHours}
@@ -234,14 +241,14 @@ export default function ProviderStaffPage() {
                 disabled={creatingInvite || !facilityId}
                 className="px-5 py-2.5 rounded-full bg-[#006EFF] text-white text-sm font-bold hover:bg-[#0058CC] disabled:opacity-60"
               >
-                {creatingInvite ? "Generating..." : "Generate one-time code"}
+                {creatingInvite ? "Creating code..." : "Create join code"}
               </button>
 
               {generatedCode && (
                 <div className="p-4 rounded-2xl bg-[#EFF6FF] border border-[#BFDBFE] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                   <div>
                     <p className="text-[11px] font-bold uppercase tracking-wider text-[#006EFF]">
-                      Share once (SHA-256 hashed in DB)
+                      One-time code (works once)
                     </p>
                     <p className="text-2xl font-mono font-bold tracking-widest text-[#0A1628]">
                       {generatedCode}
@@ -275,12 +282,12 @@ export default function ProviderStaffPage() {
           <div className="flex items-center gap-2.5">
             <LockSimple weight="duotone" className="w-5 h-5 text-[#006EFF]" />
             <h2 className="text-base font-bold text-[#0A1628]">
-              Quick Shift PIN
+              Shift PIN
             </h2>
           </div>
           <p className="text-xs text-[#475569] leading-relaxed">
-            Used to unlock shared clinic tablets between shifts without exposing
-            your account password.
+            Unlock shared clinic tablets between shifts without typing your full
+            password.
           </p>
 
           <form onSubmit={handleSavePin} className="space-y-3">
@@ -292,7 +299,7 @@ export default function ProviderStaffPage() {
               onChange={(e) =>
                 setPin(e.target.value.replace(/\D/g, "").slice(0, 4))
               }
-              placeholder="Enter 4-digit PIN"
+              placeholder="4-digit PIN"
               className="w-full h-11 px-3.5 rounded-xl border border-[#CBD5E1] text-sm font-mono tracking-widest focus:outline-none focus:border-[#006EFF]"
             />
             {pinStatus && (
@@ -303,7 +310,7 @@ export default function ProviderStaffPage() {
               disabled={savingPin}
               className="w-full h-10 rounded-full bg-[#0A1628] text-white text-sm font-bold hover:bg-[#1E293B] disabled:opacity-60"
             >
-              {savingPin ? "Saving..." : "Save 4-digit PIN"}
+              {savingPin ? "Saving..." : "Save PIN"}
             </button>
           </form>
         </section>
@@ -315,12 +322,12 @@ export default function ProviderStaffPage() {
           <div className="flex items-center gap-2">
             <UsersThree weight="duotone" className="w-5 h-5 text-[#006EFF]" />
             <h2 className="text-base font-bold text-[#0A1628]">
-              Facility Roster ({staff.length})
+              Team List ({staff.length})
             </h2>
           </div>
           <span className="inline-flex items-center gap-1 text-xs text-[#64748B]">
             <ShieldCheck className="w-4 h-4 text-[#006EFF]" />
-            Scoped to facility_id
+            This clinic only
           </span>
         </div>
 
@@ -328,9 +335,9 @@ export default function ProviderStaffPage() {
           <table className="w-full text-left text-sm">
             <thead className="bg-[#F8FAFC] text-xs uppercase tracking-wider text-[#64748B] border-b border-[#E2E8F0]">
               <tr>
-                <th className="px-5 py-3">Staff Member</th>
+                <th className="px-5 py-3">Name</th>
                 <th className="px-5 py-3">Role</th>
-                <th className="px-5 py-3">PIN Lock</th>
+                <th className="px-5 py-3">PIN</th>
                 <th className="px-5 py-3">Status</th>
               </tr>
             </thead>
@@ -343,8 +350,8 @@ export default function ProviderStaffPage() {
                     </p>
                     <p className="text-xs text-[#64748B]">{m.email}</p>
                   </td>
-                  <td className="px-5 py-3.5 font-mono text-xs text-[#0A1628]">
-                    {m.role}
+                  <td className="px-5 py-3.5 text-xs font-medium text-[#0A1628]">
+                    {ROLE_LABELS[m.role] ?? m.role}
                   </td>
                   <td className="px-5 py-3.5 text-xs">
                     {m.has_pin ? (
