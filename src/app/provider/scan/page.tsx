@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import {
   QrCode,
@@ -22,7 +22,7 @@ type PatientMatch = {
 };
 
 export default function ProviderScanPage() {
-  const supabase = createClient();
+  const supabase = useMemo(() => createClient(), []);
 
   const [query, setQuery] = useState("");
   const [searching, setSearching] = useState(false);
@@ -148,24 +148,28 @@ export default function ProviderScanPage() {
                   </Link>
                 </div>
               ) : (
-                <div className="divide-y divide-[#E2E8F0] rounded-lg border border-[#E2E8F0]">
+                <div className="divide-y divide-[#E2E8F0] rounded-lg border border-[#E2E8F0] overflow-hidden">
                   {matches.map((m) => (
-                    <div
+                    <Link
                       key={m.id}
-                      className="p-3.5 flex items-center justify-between gap-3 bg-white"
+                      href={`/provider/patients/${m.id}`}
+                      className="p-3.5 flex items-center justify-between gap-3 bg-white hover:bg-[#F8FAFC] transition-colors group"
                     >
-                      <div>
-                        <p className="text-sm font-semibold text-[#0A1628]">
+                      <div className="min-w-0">
+                        <p className="text-sm font-semibold text-[#0A1628] group-hover:text-[#006EFF] transition-colors truncate">
                           {m.full_name || "Unnamed Patient"}
                         </p>
-                        <p className="text-xs font-mono text-[#64748B]">
+                        <p className="text-xs font-mono text-[#64748B] truncate">
                           {m.healthpad_id || m.id} · {m.phone || "No phone"}
                         </p>
                       </div>
-                      <span className="px-2.5 py-1 rounded-full text-[11px] font-medium bg-emerald-50 text-emerald-700">
-                        Existing Folder
-                      </span>
-                    </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <span className="px-2.5 py-1 rounded-full text-[11px] font-medium bg-emerald-50 text-emerald-700">
+                          Existing Folder
+                        </span>
+                        <ArrowRight className="w-4 h-4 text-[#94A3B8] group-hover:text-[#006EFF]" />
+                      </div>
+                    </Link>
                   ))}
                 </div>
               )}
