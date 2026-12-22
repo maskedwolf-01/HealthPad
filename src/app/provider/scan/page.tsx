@@ -55,7 +55,7 @@ export default function ProviderScanPage() {
     const cleaned = rawQuery.trim();
 
     if (!cleaned) {
-      setError("Enter an HP-XXXX-NG ID, phone number, or patient name.");
+      setError("Type a HealthPad ID, phone number, or patient name.");
       return;
     }
 
@@ -75,7 +75,7 @@ export default function ProviderScanPage() {
     if (dbError) {
       setError(
         dbError.message.includes("does not exist")
-          ? "Patients table is not migrated yet. You can still proceed to duplicate-guarded intake."
+          ? "Patient records are not set up yet. You can still add a new patient."
           : dbError.message
       );
       setMatches([]);
@@ -143,7 +143,7 @@ export default function ProviderScanPage() {
       setScanError(
         err instanceof Error
           ? err.message
-          : "Unable to access camera. Check browser permissions or use text lookup."
+          : "Could not open camera. Check browser permission or search by name."
       );
     }
   }
@@ -160,10 +160,10 @@ export default function ProviderScanPage() {
       <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3">
         <div>
           <h2 className="text-xl font-semibold tracking-tight text-[#0A1628]">
-            QR Scan &amp; Lookup
+            Find or Scan Patient
           </h2>
           <p className="text-sm text-[#64748B] mt-0.5">
-            Verify an existing lifelong HP-XXXX-NG ID before opening a new clinic folder.
+            Check if the patient already has a folder before creating a new one.
           </p>
         </div>
         <Link
@@ -171,7 +171,7 @@ export default function ProviderScanPage() {
           className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[#E2E8F0] bg-white text-xs font-semibold text-[#0A1628] hover:bg-[#F8FAFC] self-start sm:self-auto"
         >
           <UserPlus className="w-4 h-4 text-[#006EFF]" />
-          <span>New Patient</span>
+          <span>Add Patient</span>
         </Link>
       </div>
 
@@ -182,10 +182,10 @@ export default function ProviderScanPage() {
         >
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold uppercase tracking-wider text-[#64748B]">
-              Registry Lookup
+              Search Folders
             </span>
             <span className="text-[11px] text-[#64748B]">
-              Pre-intake duplicate guard
+              Stops repeat files
             </span>
           </div>
 
@@ -205,7 +205,7 @@ export default function ProviderScanPage() {
               disabled={searching}
               className="h-11 px-5 rounded-lg bg-[#006EFF] text-white text-xs font-semibold hover:bg-[#0058CC] disabled:opacity-60 shrink-0"
             >
-              {searching ? "Checking..." : "Verify ID"}
+              {searching ? "Searching..." : "Find Folder"}
             </button>
           </div>
 
@@ -222,17 +222,17 @@ export default function ProviderScanPage() {
                 <div className="p-4 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                   <div>
                     <p className="text-sm font-semibold text-[#0A1628]">
-                      No matching patient folder found
+                      No folder found
                     </p>
                     <p className="text-xs text-[#64748B]">
-                      Safe to register a new HP-XXXX-NG profile.
+                      You can add a new patient with a HealthPad ID.
                     </p>
                   </div>
                   <Link
                     href={`/provider/patients/new?q=${encodeURIComponent(query.trim())}`}
                     className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#0A1628] text-white text-xs font-semibold"
                   >
-                    <span>Register patient</span>
+                    <span>Add patient</span>
                     <ArrowRight className="w-3.5 h-3.5" />
                   </Link>
                 </div>
@@ -254,7 +254,7 @@ export default function ProviderScanPage() {
                       </div>
                       <div className="flex items-center gap-2 shrink-0">
                         <span className="px-2.5 py-1 rounded-full text-[11px] font-medium bg-emerald-50 text-emerald-700">
-                          Existing Folder
+                          Folder Found
                         </span>
                         <ArrowRight className="w-4 h-4 text-[#94A3B8] group-hover:text-[#006EFF]" />
                       </div>
@@ -275,10 +275,10 @@ export default function ProviderScanPage() {
                 </div>
                 <div>
                   <h3 className="text-sm font-semibold text-[#0A1628]">
-                    Camera QR Scanner
+                    Scan Card QR
                   </h3>
                   <p className="text-[11px] text-[#64748B]">
-                    Reads HEALTHPAD: cards
+                    Reads HealthPad cards
                   </p>
                 </div>
               </div>
@@ -290,7 +290,7 @@ export default function ProviderScanPage() {
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0A1628] text-white text-xs font-semibold hover:bg-[#1E293B]"
                 >
                   <Camera className="w-3.5 h-3.5" />
-                  <span>Start</span>
+                  <span>Open Camera</span>
                 </button>
               ) : (
                 <button
@@ -312,8 +312,8 @@ export default function ProviderScanPage() {
               <div id={SCANNER_ELEMENT_ID} className={scanning ? "w-full" : "hidden"} />
               {!scanning && (
                 <span>
-                  Open the rear camera on clinic tablets or phones to scan printed
-                  HP-XXXX-NG cards and jump straight to the patient chart.
+                  Point your phone or tablet camera at a printed HealthPad card to
+                  open the patient&apos;s folder.
                 </span>
               )}
             </div>
@@ -328,7 +328,7 @@ export default function ProviderScanPage() {
 
           <div className="flex items-center gap-1.5 text-[11px] text-[#64748B] pt-3 border-t border-[#E2E8F0]">
             <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
-            <span>Every lookup is facility-scoped</span>
+            <span>Stays inside your clinic only</span>
           </div>
         </div>
       </div>
