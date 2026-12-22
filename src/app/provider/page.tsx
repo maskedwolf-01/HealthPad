@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   QrCode,
@@ -10,54 +10,140 @@ import {
   UsersThree,
   ArrowUpRight,
 } from "@phosphor-icons/react";
+import { createClient } from "@/lib/supabase/client";
 
-const METRICS = [
-  { label: "ACTIVE HP-XXXX-NG IDS", value: "0", meta: "Facility registry" },
-  { label: "DUPLICATE GUARDS", value: "100%", meta: "Pre-intake QR check" },
-  { label: "PENDING OCR REVIEWS", value: "0", meta: "Human verification queue" },
-];
+type OverviewStats = {
+  patientCount: number | null;
+  pendingOcr: number | null;
+  monthVisits: number | null;
+};
 
 const WORKFLOWS = [
   {
     href: "/provider/scan",
-    title: "QR Scan & Lookup",
-    desc: "Verify an existing lifelong ID before opening a new folder.",
-    badge: "Intake",
+    title: "Find or Scan Patient",
+    desc: "Check a patient card or name before opening a new folder.",
+    badge: "Check-in",
     icon: QrCode,
   },
   {
     href: "/provider/patients/new",
-    title: "Register Patient",
-    desc: "Create a duplicate-checked patient profile and assign a card.",
-    badge: "Registry",
+    title: "Add New Patient",
+    desc: "Check for old folders first, then give a HealthPad ID and card.",
+    badge: "New File",
     icon: UserPlus,
   },
   {
     href: "/provider/digitize",
-    title: "AI Register Digitization",
-    desc: "Review ANC, immunisation, and OPD sheets side-by-side.",
-    badge: "OCR",
+    title: "Photo Register Check",
+    desc: "Snap ANC, immunisation, FP, or OPD pages and check the text.",
+    badge: "Photos",
     icon: Scan,
   },
   {
     href: "/provider/reports",
-    title: "DHIS2 Tallies & Export",
-    desc: "Reconcile monthly indicators with staff attribution.",
-    badge: "Reporting",
+    title: "Monthly DHIS2 Report",
+    desc: "Match visit counts with paper tallies and download the sheet.",
+    badge: "Reports",
     icon: ChartBar,
   },
 ];
 
 export default function ProviderOverviewPage() {
+  const supabase = useMemo(() => createClient(), []);
+  const [stats, setStats] = useState<OverviewStats>({
+    patientCount: null,
+    pendingOcr: null,
+    monthVisits: null,
+  });
+
+  useEffect(() => {
+    let active = true;
+
+    async function loadStats() {
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      if (!user || !active) return;
+
+      const { data: profile } = await supabase
+        .from("profiles")
+        .select("facility_id")
+        .eq("id", user.id)
+        .maybeSingle();
+
+      const facilityId =
+        (profile as { facility_id?: string | null } | null)?.facility_id ?? null;
+      if (!facilityId || !active) return;
+
+      const now = new Date();
+      const monthStart = new Date(
+        Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)
+      ).toISOString();
+      const nextMonthStart = new Date(
+        Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1)
+      ).toISOString();
+
+      const [patientsRes, ocrRes, visitsRes] = await Promise.all([
+        supabase
+          .from("patients")
+          .select("id", { count: "exact", head: true })
+          .eq("facility_id", facilityId),
+        supabase
+          .from("register_extractions")
+          .select("id", { count: "exact", head: true })
+          .eq("facility_id", facilityId)
+          .eq("status", "pending_review"),
+        supabase
+          .from("encounters")
+          .select("id", { count: "exact", head: true })
+          .eq("facility_id", facilityId)
+          .gte("recorded_at", monthStart)
+          .lt("recorded_at", nextMonthStart),
+      ]);
+
+      if (!active) return;
+
+      setStats({
+        patientCount: patientsRes.count ?? 0,
+        pendingOcr: ocrRes.count ?? 0,
+        monthVisits: visitsRes.count ?? 0,
+      });
+    }
+
+    void loadStats();
+    return () => {
+      active = false;
+    };
+  }, [supabase]);
+
+  const metrics = [
+    {
+      label: "PATIENTS IN CLINIC",
+      value: stats.patientCount === null ? "—" : String(stats.patientCount),
+      meta: "Saved folders with IDs",
+    },
+    {
+      label: "VISITS THIS MONTH",
+      value: stats.monthVisits === null ? "—" : String(stats.monthVisits),
+      meta: "ANC, FP, IMM, and OPD",
+    },
+    {
+      label: "PHOTOS TO CHECK",
+      value: stats.pendingOcr === null ? "—" : String(stats.pendingOcr),
+      meta: "Waiting for staff sign-off",
+    },
+  ];
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3">
         <div>
           <h2 className="text-xl font-semibold tracking-tight text-[#0A1628]">
-            Facility Overview
+            Clinic Desk
           </h2>
           <p className="text-sm text-[#64748B] mt-0.5">
-            Monitor record integrity, human-verified digitization, and DHIS2 readiness.
+            Find folders, log visits, check photo sheets, and prepare monthly counts.
           </p>
         </div>
         <Link
@@ -65,13 +151,13 @@ export default function ProviderOverviewPage() {
           className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[#E2E8F0] bg-white text-xs font-semibold text-[#0A1628] hover:bg-[#F8FAFC] self-start sm:self-auto"
         >
           <UsersThree className="w-4 h-4 text-[#006EFF]" />
-          <span>Invite Staff</span>
+          <span>Add Staff</span>
         </Link>
       </div>
 
-      {/* Hairline KPI strip (inspired by Payefy's calm ledger cards) */}
+      {/* Live clinic summary cards */}
       <div className="grid sm:grid-cols-3 gap-4">
-        {METRICS.map((m) => (
+        {metrics.map((m) => (
           <div
             key={m.label}
             className="rounded-xl bg-white border border-[#E2E8F0] p-5 space-y-2"
@@ -87,7 +173,7 @@ export default function ProviderOverviewPage() {
         ))}
       </div>
 
-      {/* Clinical modules */}
+      {/* Daily clinic tasks */}
       <div className="rounded-xl bg-white border border-[#E2E8F0] divide-y divide-[#E2E8F0]">
         {WORKFLOWS.map((w) => {
           const Icon = w.icon;
