@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   UsersThree,
   Key,
@@ -17,11 +17,20 @@ type StaffMember = {
   email: string | null;
   role: string;
   membership_status: string;
+  has_pin: boolean;
+};
+
+type StaffRow = {
+  id: string;
+  full_name: string | null;
+  email: string | null;
+  role: string;
+  membership_status: string;
   quick_pin_hash: string | null;
 };
 
 export default function ProviderStaffPage() {
-  const supabase = createClient();
+  const supabase = useMemo(() => createClient(), []);
 
   const [currentUserId, setCurrentUserId] = useState<string>("");
   const [currentRole, setCurrentRole] = useState<string>("");
@@ -42,11 +51,13 @@ export default function ProviderStaffPage() {
   const [savingPin, setSavingPin] = useState(false);
 
   useEffect(() => {
+    let active = true;
+
     async function loadStaff() {
       const {
         data: { user },
       } = await supabase.auth.getUser();
-      if (!user) return;
+      if (!user || !active) return;
       setCurrentUserId(user.id);
 
       const { data: me } = await supabase
@@ -55,7 +66,7 @@ export default function ProviderStaffPage() {
         .eq("id", user.id)
         .single();
 
-      if (!me?.facility_id) return;
+      if (!me?.facility_id || !active) return;
       setCurrentRole(me.role);
       setFacilityId(me.facility_id);
 
@@ -65,10 +76,21 @@ export default function ProviderStaffPage() {
         .eq("facility_id", me.facility_id)
         .order("full_name", { ascending: true });
 
-      if (members) setStaff(members);
+      if (members && active) {
+        const sanitized: StaffMember[] = (members as StaffRow[]).map(
+          ({ quick_pin_hash, ...rest }) => ({
+            ...rest,
+            has_pin: Boolean(quick_pin_hash),
+          })
+        );
+        setStaff(sanitized);
+      }
     }
 
-    loadStaff();
+    void loadStaff();
+    return () => {
+      active = false;
+    };
   }, [supabase]);
 
   async function handleGenerateInvite(e: React.FormEvent) {
@@ -131,9 +153,7 @@ export default function ProviderStaffPage() {
     setPin("");
     setPinStatus("4-digit shift PIN saved.");
     setStaff((prev) =>
-      prev.map((m) =>
-        m.id === currentUserId ? { ...m, quick_pin_hash: "configured" } : m
-      )
+      prev.map((m) => (m.id === currentUserId ? { ...m, has_pin: true } : m))
     );
   }
 
@@ -327,7 +347,7 @@ export default function ProviderStaffPage() {
                     {m.role}
                   </td>
                   <td className="px-5 py-3.5 text-xs">
-                    {m.quick_pin_hash ? (
+                    {m.has_pin ? (
                       <span className="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 font-semibold">
                         PIN Set
                       </span>
