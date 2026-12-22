@@ -22,8 +22,6 @@ export async function POST(req: Request) {
     );
   }
 
-  // Replace with your SECURITY DEFINER RPC that generates, hashes, and stores
-  // a single-use code (e.g. issue_patient_activation_code) and returns the plaintext once.
   const { data, error } = await supabase.rpc("issue_patient_activation_code", {
     p_patient_id: body.patient_id,
   });
@@ -32,20 +30,13 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: error.message }, { status: 400 });
   }
 
-  const row = Array.isArray(data) ? data[0] : data;
-  const code =
-    typeof row === "string"
-      ? row
-      : (row as { activation_code?: string; code?: string } | null)
-          ?.activation_code ??
-        (row as { activation_code?: string; code?: string } | null)?.code;
-
-  if (!code) {
+  const result = data as { ok?: boolean; activation_code?: string } | null;
+  if (!result?.activation_code) {
     return NextResponse.json(
-      { error: "RPC did not return an activation code" },
+      { error: "Could not generate activation code" },
       { status: 500 }
     );
   }
 
-  return NextResponse.json({ activation_code: code });
+  return NextResponse.json({ activation_code: result.activation_code });
 }
