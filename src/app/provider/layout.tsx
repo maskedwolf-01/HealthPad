@@ -15,7 +15,7 @@ import {
   List,
   X,
   Hospital,
-  Sparkle,
+  ChatsCircle,
 } from "@phosphor-icons/react";
 import { createClient } from "@/lib/supabase/client";
 import CaraCopilotDrawer from "@/components/provider/CaraCopilotDrawer";
