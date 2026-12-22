@@ -30,7 +30,7 @@ const BASE_INDICATORS: Omit<IndicatorRow, "systemCount" | "manualCount">[] = [
   { code: "NHMIS_ANC_TOTAL", label: "Antenatal Care (ANC) Visits", service: "ANC" },
   { code: "NHMIS_FP_TOTAL", label: "Family Planning (FP) Visits", service: "FP" },
   { code: "NHMIS_IMM_TOTAL", label: "Routine Immunisation Doses", service: "IMM" },
-  { code: "NHMIS_OPD_TOTAL", label: "General Outpatient (OPD) Attendance", service: "OPD" },
+  { code: "NHMIS_OPD_TOTAL", label: "General Outpatient (OPD) Visits", service: "OPD" },
 ];
 
 function getCurrentMonthValue() {
@@ -69,7 +69,7 @@ export default function ProviderReportsPage() {
       } = await supabase.auth.getUser();
 
       if (!user) {
-        setError("Sign in required to load facility tallies.");
+        setError("Please sign in to see this clinic's counts.");
         setLoading(false);
         return;
       }
@@ -92,7 +92,7 @@ export default function ProviderReportsPage() {
       }
 
       if (!facId) {
-        setError("No facility linked to your account.");
+        setError("Your account is not linked to a clinic yet.");
         setLoading(false);
         return;
       }
@@ -139,7 +139,7 @@ export default function ProviderReportsPage() {
         (extractions ?? []).filter((x) => x.status === "pending_review").length
       );
 
-      // 3. Previously saved manual tallies (if any)
+      // 3. Previously saved paper tallies (if any)
       const { data: savedTallies } = await supabase
         .from("dhis2_tallies")
         .select("indicator_code, manual_count")
@@ -205,7 +205,7 @@ export default function ProviderReportsPage() {
 
         if (!payloadToInsert.recorded_by) {
           failed += 1;
-          lastError = "Sign in required before syncing queued encounters.";
+          lastError = "Sign in first so saved visits can upload.";
           continue;
         }
 
@@ -229,15 +229,15 @@ export default function ProviderReportsPage() {
     if (synced > 0) {
       setNotice(
         failed > 0
-          ? `Synced ${synced} item(s); ${failed} retained in queue.`
-          : `Synced ${synced} queued item(s).`
+          ? `Uploaded ${synced} item(s); ${failed} still waiting on this device.`
+          : `Uploaded ${synced} saved item(s).`
       );
       await loadPeriodData(month);
     }
 
     if (failed > 0) {
       setError(
-        `Could not sync ${failed} queued item(s)${lastError ? `: ${lastError}` : "."}`
+        `Could not upload ${failed} item(s)${lastError ? `: ${lastError}` : "."}`
       );
     }
   }, [loadPeriodData, month, supabase]);
@@ -318,7 +318,7 @@ export default function ProviderReportsPage() {
       setQueueCount(readOfflineQueue().length);
       setSaving(false);
       setNotice(
-        "Offline: reconciliation snapshot queued locally and will sync when back online."
+        "No internet: counts saved on this device and will upload automatically."
       );
       return;
     }
@@ -336,11 +336,11 @@ export default function ProviderReportsPage() {
       return;
     }
 
-    setNotice(`Saved reconciliation for ${month}.`);
+    setNotice(`Saved counts for ${month}.`);
   }
 
   function handleExportCsv() {
-    const period = month.replace("-", ""); // YYYYMM per DHIS2 convention
+    const period = month.replace("-", "");
     const header = "dataelement,period,orgunit,categoryoptioncombo,value";
     const lines = rows.map(
       (r) => `${r.code},${period},${facilityCode},default,${r.systemCount}`
@@ -392,10 +392,10 @@ export default function ProviderReportsPage() {
       <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3">
         <div>
           <h2 className="text-xl font-semibold tracking-tight text-[#0A1628]">
-            DHIS2 Monthly Reporting &amp; Reconciliation
+            Monthly DHIS2 Report
           </h2>
           <p className="text-sm text-[#64748B] mt-0.5">
-            Live aggregates from clinic encounters cross-checked against paper tally sheets.
+            Compare app visit counts with your paper tally book before sending.
           </p>
         </div>
 
@@ -412,7 +412,7 @@ export default function ProviderReportsPage() {
             ) : (
               <WifiSlash className="w-3.5 h-3.5" />
             )}
-            <span>{online ? "Online" : "Offline Queue Mode"}</span>
+            <span>{online ? "Online" : "Saving Offline"}</span>
           </span>
 
           {queueCount > 0 && (
@@ -423,7 +423,7 @@ export default function ProviderReportsPage() {
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0A1628] text-white text-xs font-semibold disabled:opacity-50"
             >
               <ArrowsClockwise className="w-3.5 h-3.5" />
-              <span>{syncing ? "Syncing..." : `Sync (${queueCount})`}</span>
+              <span>{syncing ? "Uploading..." : `Upload (${queueCount})`}</span>
             </button>
           )}
 
@@ -454,7 +454,7 @@ export default function ProviderReportsPage() {
       <div className="grid sm:grid-cols-3 gap-4">
         <div className="rounded-xl bg-white border border-[#E2E8F0] p-4">
           <p className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
-            Verified Register Sheets
+            Checked Photo Sheets
           </p>
           <p className="text-2xl font-semibold text-[#0A1628] mt-1">
             {verifiedSheets}
@@ -462,7 +462,7 @@ export default function ProviderReportsPage() {
         </div>
         <div className="rounded-xl bg-white border border-[#E2E8F0] p-4">
           <p className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
-            Pending OCR Review
+            Photos Waiting
           </p>
           <p className="text-2xl font-semibold text-amber-700 mt-1">
             {pendingSheets}
@@ -470,7 +470,7 @@ export default function ProviderReportsPage() {
         </div>
         <div className="rounded-xl bg-white border border-[#E2E8F0] p-4">
           <p className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
-            Reconciliation Alerts
+            Count Differences
           </p>
           <p
             className={`text-2xl font-semibold mt-1 ${
@@ -482,32 +482,32 @@ export default function ProviderReportsPage() {
         </div>
       </div>
 
-      {/* Tally Reconciliation Table */}
+      {/* Tally Check Table */}
       <section className="rounded-xl bg-white border border-[#E2E8F0] overflow-hidden">
         <div className="px-5 py-3.5 border-b border-[#E2E8F0] flex flex-wrap items-center justify-between gap-2">
           <span className="text-xs font-semibold uppercase tracking-wider text-[#64748B]">
-            NHMIS / DHIS2 Indicator Check ({month.replace("-", "")})
+            Monthly Totals ({month.replace("-", "")})
           </span>
           <span className="text-[11px] text-[#64748B]">
-            Org Unit:{" "}
+            Clinic Code:{" "}
             <strong className="font-mono text-[#0A1628]">{facilityCode}</strong>
           </span>
         </div>
 
         {loading ? (
           <div className="p-8 text-center text-xs text-[#64748B]">
-            Aggregating encounters for {month}...
+            Counting visits for {month}...
           </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead className="bg-[#F8FAFC] border-b border-[#E2E8F0] text-[#64748B]">
                 <tr>
-                  <th className="px-5 py-3 font-semibold">Indicator</th>
-                  <th className="px-4 py-3 font-semibold">DHIS2 Code</th>
-                  <th className="px-4 py-3 font-semibold">System Count</th>
-                  <th className="px-4 py-3 font-semibold">Paper Tally</th>
-                  <th className="px-4 py-3 font-semibold">Status</th>
+                  <th className="px-5 py-3 font-semibold">Service</th>
+                  <th className="px-4 py-3 font-semibold">Code</th>
+                  <th className="px-4 py-3 font-semibold">App Count</th>
+                  <th className="px-4 py-3 font-semibold">Paper Book</th>
+                  <th className="px-4 py-3 font-semibold">Check</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#E2E8F0]">
@@ -534,22 +534,22 @@ export default function ProviderReportsPage() {
                           min={0}
                           value={r.manualCount}
                           onChange={(e) => updateManual(r.code, e.target.value)}
-                          placeholder="Enter tally"
+                          placeholder="Paper total"
                           className="w-28 h-8 px-2.5 rounded border border-[#CBD5E1] font-mono text-xs focus:outline-none focus:border-[#006EFF]"
                         />
                       </td>
                       <td className="px-4 py-3.5">
                         {!hasManual ? (
                           <span className="px-2 py-0.5 rounded-full bg-[#F1F5F9] text-[#475569] text-[11px] font-medium">
-                            Awaiting Check
+                            Not Checked
                           </span>
                         ) : mismatch ? (
                           <span className="px-2 py-0.5 rounded-full bg-red-50 text-red-700 text-[11px] font-semibold">
-                            Mismatch ({manualNum - r.systemCount})
+                            Off by {manualNum - r.systemCount}
                           </span>
                         ) : (
                           <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[11px] font-semibold">
-                            Reconciled
+                            Matches
                           </span>
                         )}
                       </td>
@@ -569,7 +569,7 @@ export default function ProviderReportsPage() {
             className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg border border-[#E2E8F0] bg-white text-xs font-semibold text-[#0A1628] hover:bg-[#F1F5F9] disabled:opacity-50"
           >
             <FloppyDisk className="w-4 h-4 text-[#006EFF]" />
-            <span>{saving ? "Saving..." : "Save Reconciliation"}</span>
+            <span>{saving ? "Saving..." : "Save Check"}</span>
           </button>
 
           <button
@@ -578,7 +578,7 @@ export default function ProviderReportsPage() {
             className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg border border-[#E2E8F0] bg-white text-xs font-semibold text-[#0A1628] hover:bg-[#F1F5F9]"
           >
             <FileJs className="w-4 h-4 text-[#0A1628]" />
-            <span>Export JSON</span>
+            <span>Download JSON</span>
           </button>
 
           <button
@@ -587,7 +587,7 @@ export default function ProviderReportsPage() {
             className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#006EFF] text-white text-xs font-semibold hover:bg-[#0058CC]"
           >
             <FileCsv className="w-4 h-4" />
-            <span>Export DHIS2 CSV</span>
+            <span>Download DHIS2 CSV</span>
           </button>
         </div>
       </section>
