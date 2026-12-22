@@ -1,8 +1,9 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   FileCsv,
+  FileJs,
   ArrowsClockwise,
   CheckCircle,
   WarningCircle,
@@ -57,23 +58,120 @@ export default function ProviderReportsPage() {
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
 
-  useEffect(() => {
-    setOnline(typeof navigator !== "undefined" ? navigator.onLine : true);
-    setQueueCount(readOfflineQueue().length);
+  const loadPeriodData = useCallback(
+    async (selectedMonth: string) => {
+      setLoading(true);
+      setError("");
+      setNotice("");
 
-    const handleOnline = () => setOnline(true);
-    const handleOffline = () => setOnline(false);
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
 
-    window.addEventListener("online", handleOnline);
-    window.addEventListener("offline", handleOffline);
-    return () => {
-      window.removeEventListener("online", handleOnline);
-      window.removeEventListener("offline", handleOffline);
-    };
-  }, []);
+      if (!user) {
+        setError("Sign in required to load facility tallies.");
+        setLoading(false);
+        return;
+      }
 
-  async function loadPeriodData(selectedMonth: string) {
-    setLoading(true);
+      const { data: profile } = await supabase
+        .from("profiles")
+        .select("facility_id, facilities(facility_code)")
+        .eq("id", user.id)
+        .maybeSingle();
+
+      const facId =
+        (profile as { facility_id?: string | null } | null)?.facility_id ?? null;
+      setFacilityId(facId);
+
+      const facMeta = (
+        profile as { facilities?: { facility_code?: string } | null } | null
+      )?.facilities;
+      if (facMeta?.facility_code) {
+        setFacilityCode(facMeta.facility_code);
+      }
+
+      if (!facId) {
+        setError("No facility linked to your account.");
+        setLoading(false);
+        return;
+      }
+
+      const [yearStr, monthStr] = selectedMonth.split("-");
+      const year = Number(yearStr);
+      const mon = Number(monthStr);
+      const startIso = new Date(Date.UTC(year, mon - 1, 1)).toISOString();
+      const endIso = new Date(Date.UTC(year, mon, 1)).toISOString();
+      const periodDate = `${selectedMonth}-01`;
+
+      // 1. Live encounter counts
+      const { data: encounters } = await supabase
+        .from("encounters")
+        .select("service_type")
+        .eq("facility_id", facId)
+        .gte("recorded_at", startIso)
+        .lt("recorded_at", endIso);
+
+      const counts: Record<"ANC" | "FP" | "IMM" | "OPD", number> = {
+        ANC: 0,
+        FP: 0,
+        IMM: 0,
+        OPD: 0,
+      };
+
+      for (const enc of encounters ?? []) {
+        const t = enc.service_type as keyof typeof counts;
+        if (t in counts) counts[t] += 1;
+      }
+
+      // 2. Digitized register status
+      const { data: extractions } = await supabase
+        .from("register_extractions")
+        .select("status")
+        .eq("facility_id", facId)
+        .gte("created_at", startIso)
+        .lt("created_at", endIso);
+
+      setVerifiedSheets(
+        (extractions ?? []).filter((x) => x.status === "verified").length
+      );
+      setPendingSheets(
+        (extractions ?? []).filter((x) => x.status === "pending_review").length
+      );
+
+      // 3. Previously saved manual tallies (if any)
+      const { data: savedTallies } = await supabase
+        .from("dhis2_tallies")
+        .select("indicator_code, manual_count")
+        .eq("facility_id", facId)
+        .eq("period_month", periodDate);
+
+      const manualMap = new Map<string, string>();
+      for (const t of savedTallies ?? []) {
+        if (t.manual_count !== null && t.manual_count !== undefined) {
+          manualMap.set(t.indicator_code, String(t.manual_count));
+        }
+      }
+
+      setRows(
+        BASE_INDICATORS.map((ind) => ({
+          ...ind,
+          systemCount: counts[ind.service],
+          manualCount: manualMap.get(ind.code) ?? "",
+        }))
+      );
+
+      setLoading(false);
+    },
+    [supabase]
+  );
+
+  const handleSyncQueue = useCallback(async () => {
+    if (typeof navigator !== "undefined" && !navigator.onLine) return;
+    const pending = readOfflineQueue();
+    if (pending.length === 0) return;
+
+    setSyncing(true);
     setError("");
     setNotice("");
 
@@ -81,103 +179,99 @@ export default function ProviderReportsPage() {
       data: { user },
     } = await supabase.auth.getUser();
 
-    if (!user) {
-      setError("Sign in required to load facility tallies.");
-      setLoading(false);
-      return;
-    }
+    let synced = 0;
+    let failed = 0;
+    let lastError = "";
 
-    const { data: profile } = await supabase
-      .from("profiles")
-      .select("facility_id, facilities(facility_code)")
-      .eq("id", user.id)
-      .maybeSingle();
+    for (const item of pending) {
+      if (item.table === "dhis2_tallies") {
+        const { error: err } = await supabase
+          .from("dhis2_tallies")
+          .upsert(item.payload, {
+            onConflict: "facility_id,period_month,indicator_code",
+          });
+        if (!err) {
+          removeQueuedMutation(item.id);
+          synced += 1;
+        } else {
+          failed += 1;
+          lastError = err.message;
+        }
+      } else {
+        const payloadToInsert =
+          !item.payload.recorded_by && user?.id
+            ? { ...item.payload, recorded_by: user.id }
+            : item.payload;
 
-    const facId = (profile as { facility_id?: string | null } | null)?.facility_id ?? null;
-    setFacilityId(facId);
+        if (!payloadToInsert.recorded_by) {
+          failed += 1;
+          lastError = "Sign in required before syncing queued encounters.";
+          continue;
+        }
 
-    const facMeta = (profile as { facilities?: { facility_code?: string } | null } | null)?.facilities;
-    if (facMeta?.facility_code) {
-      setFacilityCode(facMeta.facility_code);
-    }
-
-    if (!facId) {
-      setError("No facility linked to your account.");
-      setLoading(false);
-      return;
-    }
-
-    const [yearStr, monthStr] = selectedMonth.split("-");
-    const year = Number(yearStr);
-    const mon = Number(monthStr);
-    const startIso = new Date(Date.UTC(year, mon - 1, 1)).toISOString();
-    const endIso = new Date(Date.UTC(year, mon, 1)).toISOString();
-    const periodDate = `${selectedMonth}-01`;
-
-    // 1. Live encounter counts
-    const { data: encounters } = await supabase
-      .from("encounters")
-      .select("service_type")
-      .eq("facility_id", facId)
-      .gte("recorded_at", startIso)
-      .lt("recorded_at", endIso);
-
-    const counts: Record<"ANC" | "FP" | "IMM" | "OPD", number> = {
-      ANC: 0,
-      FP: 0,
-      IMM: 0,
-      OPD: 0,
-    };
-
-    for (const enc of encounters ?? []) {
-      const t = enc.service_type as keyof typeof counts;
-      if (t in counts) counts[t] += 1;
-    }
-
-    // 2. Digitized register status
-    const { data: extractions } = await supabase
-      .from("register_extractions")
-      .select("status")
-      .eq("facility_id", facId)
-      .gte("created_at", startIso)
-      .lt("created_at", endIso);
-
-    setVerifiedSheets(
-      (extractions ?? []).filter((x) => x.status === "verified").length
-    );
-    setPendingSheets(
-      (extractions ?? []).filter((x) => x.status === "pending_review").length
-    );
-
-    // 3. Previously saved manual tallies (if any)
-    const { data: savedTallies } = await supabase
-      .from("dhis2_tallies")
-      .select("indicator_code, manual_count")
-      .eq("facility_id", facId)
-      .eq("period_month", periodDate);
-
-    const manualMap = new Map<string, string>();
-    for (const t of savedTallies ?? []) {
-      if (t.manual_count !== null && t.manual_count !== undefined) {
-        manualMap.set(t.indicator_code, String(t.manual_count));
+        const { error: err } = await supabase
+          .from(item.table)
+          .insert(payloadToInsert);
+        if (!err) {
+          removeQueuedMutation(item.id);
+          synced += 1;
+        } else {
+          failed += 1;
+          lastError = err.message;
+        }
       }
     }
 
-    setRows(
-      BASE_INDICATORS.map((ind) => ({
-        ...ind,
-        systemCount: counts[ind.service],
-        manualCount: manualMap.get(ind.code) ?? "",
-      }))
-    );
+    const remaining = readOfflineQueue().length;
+    setQueueCount(remaining);
+    setSyncing(false);
 
-    setLoading(false);
-  }
+    if (synced > 0) {
+      setNotice(
+        failed > 0
+          ? `Synced ${synced} item(s); ${failed} retained in queue.`
+          : `Synced ${synced} queued item(s).`
+      );
+      await loadPeriodData(month);
+    }
+
+    if (failed > 0) {
+      setError(
+        `Could not sync ${failed} queued item(s)${lastError ? `: ${lastError}` : "."}`
+      );
+    }
+  }, [loadPeriodData, month, supabase]);
 
   useEffect(() => {
-    loadPeriodData(month);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [month]);
+    const isOnlineNow = typeof navigator !== "undefined" ? navigator.onLine : true;
+    setOnline(isOnlineNow);
+    const pendingCount = readOfflineQueue().length;
+    setQueueCount(pendingCount);
+
+    const handleOnline = () => {
+      setOnline(true);
+      if (readOfflineQueue().length > 0) {
+        void handleSyncQueue();
+      }
+    };
+    const handleOffline = () => setOnline(false);
+
+    window.addEventListener("online", handleOnline);
+    window.addEventListener("offline", handleOffline);
+
+    if (isOnlineNow && pendingCount > 0) {
+      void handleSyncQueue();
+    }
+
+    return () => {
+      window.removeEventListener("online", handleOnline);
+      window.removeEventListener("offline", handleOffline);
+    };
+  }, [handleSyncQueue]);
+
+  useEffect(() => {
+    void loadPeriodData(month);
+  }, [loadPeriodData, month]);
 
   function updateManual(code: string, value: string) {
     setRows((prev) =>
@@ -216,13 +310,16 @@ export default function ProviderReportsPage() {
       };
     });
 
-    if (!online) {
+    const isOfflineNow = typeof navigator !== "undefined" && !navigator.onLine;
+    if (!online || isOfflineNow) {
       for (const p of payloads) {
         enqueueMutation("dhis2_tallies", p);
       }
       setQueueCount(readOfflineQueue().length);
       setSaving(false);
-      setNotice("Offline: reconciliation snapshot queued locally and will sync when back online.");
+      setNotice(
+        "Offline: reconciliation snapshot queued locally and will sync when back online."
+      );
       return;
     }
 
@@ -242,42 +339,6 @@ export default function ProviderReportsPage() {
     setNotice(`Saved reconciliation for ${month}.`);
   }
 
-  async function handleSyncQueue() {
-    if (!online) return;
-    const pending = readOfflineQueue();
-    if (pending.length === 0) return;
-
-    setSyncing(true);
-    setError("");
-    let synced = 0;
-
-    for (const item of pending) {
-      if (item.table === "dhis2_tallies") {
-        const { error: err } = await supabase
-          .from("dhis2_tallies")
-          .upsert(item.payload, {
-            onConflict: "facility_id,period_month,indicator_code",
-          });
-        if (!err) {
-          removeQueuedMutation(item.id);
-          synced += 1;
-        }
-      } else {
-        const { error: err } = await supabase
-          .from(item.table)
-          .insert(item.payload);
-        if (!err) {
-          removeQueuedMutation(item.id);
-          synced += 1;
-        }
-      }
-    }
-
-    setQueueCount(readOfflineQueue().length);
-    setSyncing(false);
-    setNotice(`Synced ${synced} queued item(s).`);
-  }
-
   function handleExportCsv() {
     const period = month.replace("-", ""); // YYYYMM per DHIS2 convention
     const header = "dataelement,period,orgunit,categoryoptioncombo,value";
@@ -290,6 +351,38 @@ export default function ProviderReportsPage() {
     const a = document.createElement("a");
     a.href = url;
     a.download = `healthpad-dhis2-${facilityCode}-${period}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  function handleExportJson() {
+    const period = month.replace("-", "");
+    const payload = {
+      orgUnit: facilityCode,
+      period,
+      generatedAt: new Date().toISOString(),
+      registerSummary: {
+        verifiedSheets,
+        pendingSheets,
+        discrepancyAlerts: discrepancies.length,
+      },
+      dataValues: rows.map((r) => ({
+        dataElement: r.code,
+        indicator: r.label,
+        period,
+        orgUnit: facilityCode,
+        categoryOptionCombo: "default",
+        value: r.systemCount,
+        manualTally: r.manualCount.trim() === "" ? null : Number(r.manualCount),
+      })),
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], {
+      type: "application/json;charset=utf-8;",
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `healthpad-dhis2-${facilityCode}-${period}.json`;
     a.click();
     URL.revokeObjectURL(url);
   }
@@ -326,7 +419,7 @@ export default function ProviderReportsPage() {
             <button
               type="button"
               disabled={!online || syncing}
-              onClick={handleSyncQueue}
+              onClick={() => void handleSyncQueue()}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0A1628] text-white text-xs font-semibold disabled:opacity-50"
             >
               <ArrowsClockwise className="w-3.5 h-3.5" />
@@ -396,7 +489,8 @@ export default function ProviderReportsPage() {
             NHMIS / DHIS2 Indicator Check ({month.replace("-", "")})
           </span>
           <span className="text-[11px] text-[#64748B]">
-            Org Unit: <strong className="font-mono text-[#0A1628]">{facilityCode}</strong>
+            Org Unit:{" "}
+            <strong className="font-mono text-[#0A1628]">{facilityCode}</strong>
           </span>
         </div>
 
@@ -471,11 +565,20 @@ export default function ProviderReportsPage() {
           <button
             type="button"
             disabled={saving || loading}
-            onClick={handleSaveReconciliation}
+            onClick={() => void handleSaveReconciliation()}
             className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg border border-[#E2E8F0] bg-white text-xs font-semibold text-[#0A1628] hover:bg-[#F1F5F9] disabled:opacity-50"
           >
             <FloppyDisk className="w-4 h-4 text-[#006EFF]" />
             <span>{saving ? "Saving..." : "Save Reconciliation"}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleExportJson}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg border border-[#E2E8F0] bg-white text-xs font-semibold text-[#0A1628] hover:bg-[#F1F5F9]"
+          >
+            <FileJs className="w-4 h-4 text-[#0A1628]" />
+            <span>Export JSON</span>
           </button>
 
           <button
