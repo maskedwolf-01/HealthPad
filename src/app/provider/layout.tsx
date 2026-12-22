@@ -365,7 +365,7 @@ export default function ProviderLayout({
               onClick={() => setCaraOpen(true)}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border border-[#BFDBFE] bg-[#EFF6FF] text-[#006EFF] hover:bg-[#DBEAFE]"
             >
-              <Sparkle weight="fill" className="w-3.5 h-3.5" />
+              <ChatsCircle weight="fill" className="w-3.5 h-3.5" />
               <span>Cara</span>
             </button>
 
