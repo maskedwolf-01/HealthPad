@@ -51,5 +51,5 @@ Frontline PHCCs rely heavily on handwritten patient folders, separate service re
 
 1. **Clone the repository:**
    ```bash
-   git clone <YOUR_GITHUB_REPO_URL>
+   git clone https://github.com/maskedwolf-01/HealthPad
    cd healthpad
