@@ -19,14 +19,15 @@ export async function POST(req: Request) {
 
   if (!hpId || !activationCode || newPassword.length < 8) {
     return NextResponse.json(
-      { error: "HealthPad ID, activation code, and a 8+ char password are required." },
+      {
+        error:
+          "HealthPad ID, 6-digit code, and an 8+ character password are required.",
+      },
       { status: 400 }
     );
   }
 
   const supabase = await createClient();
-
-  // Single-use activation RPC: checks code + expiry, hashes new_password, marks activated
   const { data, error } = await supabase.rpc("activate_patient_password", {
     p_hp_id: hpId,
     p_activation_code: activationCode,
