@@ -8,6 +8,7 @@ import {
   QrCode,
   UserPlus,
   Scan,
+  FolderOpen,
   ChartBar,
   UsersThree,
   LockSimple,
@@ -48,6 +49,7 @@ const CORE_NAV = [
   { href: "/provider/scan", label: "QR Scan & Lookup", icon: QrCode },
   { href: "/provider/patients/new", label: "Register Patient", icon: UserPlus },
   { href: "/provider/digitize", label: "AI Digitization", icon: Scan },
+  { href: "/provider/records", label: "Records Library", icon: FolderOpen },
   { href: "/provider/reports", label: "DHIS2 Reports", icon: ChartBar },
 ];
 
@@ -60,6 +62,7 @@ const ROUTE_TITLES: Record<string, string> = {
   "/provider/scan": "QR Scan & Lookup",
   "/provider/patients/new": "Register Patient",
   "/provider/digitize": "AI Digitization",
+  "/provider/records": "Records Library",
   "/provider/reports": "DHIS2 Reports",
   "/provider/staff": "Staff & Invites",
 };
