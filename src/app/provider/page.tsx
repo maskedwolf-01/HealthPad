@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   QrCode,
@@ -51,31 +51,15 @@ const WORKFLOWS = [
 
 export default function ProviderOverviewPage() {
   const supabase = useMemo(() => createClient(), []);
+  const [facilityId, setFacilityId] = useState<string | null>(null);
   const [stats, setStats] = useState<OverviewStats>({
     patientCount: null,
     pendingOcr: null,
     monthVisits: null,
   });
 
-  useEffect(() => {
-    let active = true;
-
-    async function loadStats() {
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
-      if (!user || !active) return;
-
-      const { data: profile } = await supabase
-        .from("profiles")
-        .select("facility_id")
-        .eq("id", user.id)
-        .maybeSingle();
-
-      const facilityId =
-        (profile as { facility_id?: string | null } | null)?.facility_id ?? null;
-      if (!facilityId || !active) return;
-
+  const loadStats = useCallback(
+    async (facId: string) => {
       const now = new Date();
       const monthStart = new Date(
         Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)
@@ -88,34 +72,105 @@ export default function ProviderOverviewPage() {
         supabase
           .from("patients")
           .select("id", { count: "exact", head: true })
-          .eq("facility_id", facilityId),
+          .eq("facility_id", facId),
         supabase
           .from("register_extractions")
           .select("id", { count: "exact", head: true })
-          .eq("facility_id", facilityId)
+          .eq("facility_id", facId)
           .eq("status", "pending_review"),
         supabase
           .from("encounters")
           .select("id", { count: "exact", head: true })
-          .eq("facility_id", facilityId)
+          .eq("facility_id", facId)
           .gte("created_at", monthStart)
           .lt("created_at", nextMonthStart),
       ]);
-
-      if (!active) return;
 
       setStats({
         patientCount: patientsRes.count ?? 0,
         pendingOcr: ocrRes.count ?? 0,
         monthVisits: visitsRes.count ?? 0,
       });
+    },
+    [supabase]
+  );
+
+  // Initial facility lookup + first load
+  useEffect(() => {
+    let active = true;
+
+    async function init() {
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      if (!user || !active) return;
+
+      const { data: profile } = await supabase
+        .from("profiles")
+        .select("facility_id")
+        .eq("id", user.id)
+        .maybeSingle();
+
+      const facId =
+        (profile as { facility_id?: string | null } | null)?.facility_id ?? null;
+      if (!facId || !active) return;
+
+      setFacilityId(facId);
+      await loadStats(facId);
     }
 
-    void loadStats();
+    void init();
     return () => {
       active = false;
     };
-  }, [supabase]);
+  }, [loadStats, supabase]);
+
+  // Realtime subscription: keep all 3 clinic counters fresh automatically
+  useEffect(() => {
+    if (!facilityId) return;
+
+    const refresh = () => {
+      void loadStats(facilityId);
+    };
+
+    const channel = supabase
+      .channel(`clinic-overview-${facilityId}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "encounters",
+          filter: `facility_id=eq.${facilityId}`,
+        },
+        refresh
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "patients",
+          filter: `facility_id=eq.${facilityId}`,
+        },
+        refresh
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "register_extractions",
+          filter: `facility_id=eq.${facilityId}`,
+        },
+        refresh
+      )
+      .subscribe();
+
+    return () => {
+      void supabase.removeChannel(channel);
+    };
+  }, [facilityId, loadStats, supabase]);
 
   const metrics = [
     {
