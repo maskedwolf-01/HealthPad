@@ -11,6 +11,7 @@ import {
   FolderOpen,
   ChartBar,
   UsersThree,
+  Gear,
   LockSimple,
   SignOut,
   List,
@@ -56,7 +57,8 @@ const CORE_NAV = [
 ];
 
 const OPS_NAV = [
-  { href: "/provider/staff", label: "Staff & Invites", icon: UsersThree },
+  { href: "/provider/staff", label: "Staff & Invites", icon: UsersThree, headOnly: true },
+  { href: "/provider/settings", label: "Settings", icon: Gear, headOnly: false },
 ];
 
 const ROUTE_TITLES: Record<string, string> = {
@@ -67,6 +69,7 @@ const ROUTE_TITLES: Record<string, string> = {
   "/provider/records": "Records Library",
   "/provider/reports": "DHIS2 Reports",
   "/provider/staff": "Staff & Invites",
+  "/provider/settings": "Settings",
 };
 
 export default function ProviderLayout({
@@ -273,6 +276,8 @@ export default function ProviderLayout({
     );
   }
 
+  const isFacilityHead = profile?.role === "facility_head";
+  const visibleOpsNav = OPS_NAV.filter((item) => !item.headOnly || isFacilityHead);
   const pageTitle = ROUTE_TITLES[pathname] ?? "Facility Desk";
   const initials = (profile?.full_name || "ST")
     .split(" ")
@@ -363,9 +368,9 @@ export default function ProviderLayout({
 
         <div className="space-y-0.5">
           <p className="px-2.5 pb-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-500">
-            Governance
+            {isFacilityHead ? "Governance" : "Account"}
           </p>
-          {OPS_NAV.map((item) => {
+          {visibleOpsNav.map((item) => {
             const Icon = item.icon;
             const active = pathname.startsWith(item.href);
 
@@ -515,11 +520,11 @@ export default function ProviderLayout({
                 <p className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-800">
                   No 4-digit shift PIN is configured yet. Set one in{" "}
                   <Link
-                    href="/provider/staff"
+                    href="/provider/settings"
                     onClick={() => setDeskLocked(false)}
                     className="font-semibold underline"
                   >
-                    Staff &amp; Invites
+                    Settings
                   </Link>
                   .
                 </p>
