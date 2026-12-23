@@ -30,7 +30,15 @@ type PatientRow = {
 export async function GET() {
   const session = await readPatientSession();
   if (!session) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return NextResponse.json(
+      { error: "Unauthorized" },
+      {
+        status: 401,
+        headers: {
+          "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0",
+        },
+      }
+    );
   }
 
   const supabase = await createClient();
@@ -61,7 +69,12 @@ export async function GET() {
   if (patientError || !patient) {
     const res = NextResponse.json(
       { error: "Patient session invalid or expired." },
-      { status: 401 }
+      {
+        status: 401,
+        headers: {
+          "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0",
+        },
+      }
     );
     res.cookies.set(PATIENT_COOKIE_NAME, "", { ...cookieOptions(), maxAge: 0 });
     return res;
@@ -116,7 +129,11 @@ export async function GET() {
   for (const ext of extractionRows ?? []) {
     const rows = Array.isArray(ext.extracted_rows) ? ext.extracted_rows : [];
     const summaries = rows
-      .map((r) => (r && typeof r === "object" && "summary" in r ? String(r.summary || "") : ""))
+      .map((r) =>
+        r && typeof r === "object" && "summary" in r
+          ? String(r.summary || "")
+          : ""
+      )
       .filter(Boolean)
       .slice(0, 3)
       .join(" · ");
@@ -157,22 +174,30 @@ export async function GET() {
     }
   }
 
-  return NextResponse.json({
-    patient: {
-      id: row.id,
-      hp_id: row.hp_id,
-      full_name: row.full_name,
-      date_of_birth: row.date_of_birth,
-      phone_normalized: row.phone_normalized,
-      blood_group: row.blood_group,
-      genotype: row.genotype,
-      allergies: row.allergies ?? [],
-      next_of_kin_name: row.next_of_kin_name,
-      next_of_kin_phone: row.next_of_kin_phone,
-      facility_code: row.facility_code,
-      facility_name: facilityObj?.name ?? null,
+  return NextResponse.json(
+    {
+      patient: {
+        id: row.id,
+        hp_id: row.hp_id,
+        full_name: row.full_name,
+        date_of_birth: row.date_of_birth,
+        phone_normalized: row.phone_normalized,
+        blood_group: row.blood_group,
+        genotype: row.genotype,
+        allergies: row.allergies ?? [],
+        next_of_kin_name: row.next_of_kin_name,
+        next_of_kin_phone: row.next_of_kin_phone,
+        facility_code: row.facility_code,
+        facility_name: facilityObj?.name ?? null,
+      },
+      records,
+      logs,
+      synced_at: new Date().toISOString(),
     },
-    records,
-    logs,
-  });
+    {
+      headers: {
+        "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0",
+      },
+    }
+  );
 }
