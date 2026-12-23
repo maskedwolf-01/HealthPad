@@ -14,12 +14,13 @@ import {
 import { createClient } from "@/lib/supabase/client";
 import EncounterLogger, {
   type EncounterRecord,
-  type ServiceType,
+  type ServiceUnit,
 } from "@/components/provider/EncounterLogger";
 
 type PatientRecord = {
   id: string;
   facility_id: string | null;
+  facility_code: string | null;
   hp_id: string;
   full_name: string;
   phone_normalized: string | null;
@@ -30,12 +31,35 @@ type PatientRecord = {
   created_at: string;
 };
 
-const SERVICE_BADGES: Record<ServiceType, string> = {
-  ANC: "bg-pink-50 text-pink-700 border-pink-200",
-  FP: "bg-purple-50 text-purple-700 border-purple-200",
-  IMM: "bg-emerald-50 text-emerald-700 border-emerald-200",
-  OPD: "bg-[#EFF6FF] text-[#006EFF] border-blue-200",
+const SERVICE_META: Record<
+  ServiceUnit,
+  { label: string; badgeClass: string }
+> = {
+  anc: {
+    label: "ANC",
+    badgeClass: "bg-pink-50 text-pink-700 border-pink-200",
+  },
+  family_planning: {
+    label: "FP",
+    badgeClass: "bg-purple-50 text-purple-700 border-purple-200",
+  },
+  immunisation: {
+    label: "IMM",
+    badgeClass: "bg-emerald-50 text-emerald-700 border-emerald-200",
+  },
+  outpatient: {
+    label: "OPD",
+    badgeClass: "bg-[#EFF6FF] text-[#006EFF] border-blue-200",
+  },
 };
+
+const FILTER_TABS: Array<{ key: "ALL" | ServiceUnit; label: string }> = [
+  { key: "ALL", label: "All" },
+  { key: "anc", label: "ANC" },
+  { key: "family_planning", label: "FP" },
+  { key: "immunisation", label: "IMM" },
+  { key: "outpatient", label: "OPD" },
+];
 
 export default function PatientChartPage() {
   const params = useParams<{ id: string }>();
@@ -44,7 +68,7 @@ export default function PatientChartPage() {
 
   const [patient, setPatient] = useState<PatientRecord | null>(null);
   const [encounters, setEncounters] = useState<EncounterRecord[]>([]);
-  const [serviceFilter, setServiceFilter] = useState<string>("ALL");
+  const [serviceFilter, setServiceFilter] = useState<"ALL" | ServiceUnit>("ALL");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -59,7 +83,7 @@ export default function PatientChartPage() {
       const { data: pat, error: patErr } = await supabase
         .from("patients")
         .select(
-          "id, facility_id, hp_id, full_name, phone_normalized, sex, date_of_birth, allergies, consent_given, created_at"
+          "id, facility_id, facility_code, hp_id, full_name, phone_normalized, sex, date_of_birth, allergies, consent_given, created_at"
         )
         .eq("id", patientId)
         .maybeSingle();
@@ -76,9 +100,9 @@ export default function PatientChartPage() {
 
       const { data: visits } = await supabase
         .from("encounters")
-        .select("id, service_type, notes, structured_data, recorded_at")
+        .select("id, service_unit, notes, vitals_json, sync_status, created_at")
         .eq("patient_id", patientId)
-        .order("recorded_at", { ascending: false });
+        .order("created_at", { ascending: false });
 
       if (!active) return;
       setEncounters((visits as EncounterRecord[]) ?? []);
@@ -94,7 +118,7 @@ export default function PatientChartPage() {
   const filteredEncounters =
     serviceFilter === "ALL"
       ? encounters
-      : encounters.filter((e) => e.service_type === serviceFilter);
+      : encounters.filter((e) => e.service_unit === serviceFilter);
 
   if (loading) {
     return (
@@ -216,6 +240,7 @@ export default function PatientChartPage() {
       <EncounterLogger
         patientId={patient.id}
         facilityId={patient.facility_id}
+        facilityCode={patient.facility_code}
         onCreated={(enc) => setEncounters((prev) => [enc, ...prev])}
       />
 
@@ -226,18 +251,18 @@ export default function PatientChartPage() {
             Past Visits ({filteredEncounters.length})
           </h3>
           <div className="flex flex-wrap gap-1.5">
-            {["ALL", "ANC", "FP", "IMM", "OPD"].map((tab) => (
+            {FILTER_TABS.map((tab) => (
               <button
-                key={tab}
+                key={tab.key}
                 type="button"
-                onClick={() => setServiceFilter(tab)}
+                onClick={() => setServiceFilter(tab.key)}
                 className={`px-2.5 py-1 rounded-md text-[11px] font-semibold border ${
-                  serviceFilter === tab
+                  serviceFilter === tab.key
                     ? "bg-[#0A1628] text-white border-[#0A1628]"
                     : "bg-white text-[#475569] border-[#E2E8F0] hover:bg-[#F8FAFC]"
                 }`}
               >
-                {tab === "ALL" ? "All" : tab}
+                {tab.label}
               </button>
             ))}
           </div>
@@ -250,7 +275,8 @@ export default function PatientChartPage() {
         ) : (
           <div className="divide-y divide-[#E2E8F0]">
             {filteredEncounters.map((enc) => {
-              const data = enc.structured_data ?? {};
+              const meta = SERVICE_META[enc.service_unit] ?? SERVICE_META.outpatient;
+              const data = enc.vitals_json ?? {};
               const primary = typeof data.primary === "string" ? data.primary : null;
               const secondary =
                 typeof data.secondary === "string" ? data.secondary : null;
@@ -258,6 +284,7 @@ export default function PatientChartPage() {
                 typeof data.follow_up_date === "string"
                   ? data.follow_up_date
                   : null;
+              const isQueued = enc.queued_offline || enc.sync_status === "queued";
 
               return (
                 <div
@@ -267,13 +294,11 @@ export default function PatientChartPage() {
                   <div className="space-y-1.5 min-w-0">
                     <div className="flex flex-wrap items-center gap-1.5">
                       <span
-                        className={`inline-block px-2 py-0.5 rounded text-[10px] font-bold border ${
-                          SERVICE_BADGES[enc.service_type]
-                        }`}
+                        className={`inline-block px-2 py-0.5 rounded text-[10px] font-bold border ${meta.badgeClass}`}
                       >
-                        {enc.service_type}
+                        {meta.label}
                       </span>
-                      {enc.queued_offline && (
+                      {isQueued && (
                         <span className="px-2 py-0.5 rounded bg-amber-50 border border-amber-200 text-[10px] font-semibold text-amber-800">
                           Waiting to sync
                         </span>
@@ -300,7 +325,7 @@ export default function PatientChartPage() {
                   </div>
                   <span className="inline-flex items-center gap-1 text-[11px] font-mono text-[#64748B] shrink-0">
                     <CalendarBlank className="w-3.5 h-3.5" />
-                    {new Date(enc.recorded_at).toLocaleDateString()}
+                    {new Date(enc.created_at).toLocaleDateString()}
                   </span>
                 </div>
               );
