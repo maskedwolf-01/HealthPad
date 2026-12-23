@@ -39,7 +39,7 @@ export default function OpenGraphImage() {
               color: "#6EADFF",
               fontSize: "20px",
               fontWeight: 600,
-              width: "fit-content",
+              alignSelf: "flex-start",
             }}
           >
             HealthPad · PHCC Workspace
