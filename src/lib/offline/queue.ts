@@ -4,10 +4,12 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 export type QueuedMutation = {
   id: string;
-  table: "encounters";
+  table: "encounters" | "dhis2_tallies";
   payload: Record<string, unknown>;
   createdAt: string;
 };
+
+export type QueuedItem = QueuedMutation;
 
 const STORAGE_KEY = "healthpad_offline_queue_v1";
 
@@ -27,6 +29,10 @@ export function readQueue(): QueuedMutation[] {
   }
 }
 
+export function readOfflineQueue(): QueuedMutation[] {
+  return readQueue();
+}
+
 function writeQueue(items: QueuedMutation[]): void {
   if (!isBrowser()) return;
   try {
@@ -40,7 +46,7 @@ function writeQueue(items: QueuedMutation[]): void {
 }
 
 export function enqueueMutation(
-  table: "encounters",
+  table: QueuedMutation["table"],
   payload: Record<string, unknown>
 ): QueuedMutation {
   const id =
@@ -53,16 +59,21 @@ export function enqueueMutation(
   const entry: QueuedMutation = {
     id,
     table,
-    payload: {
-      ...payload,
-      client_mutation_id: id,
-    },
+    payload:
+      table === "encounters"
+        ? { ...payload, client_mutation_id: id }
+        : payload,
     createdAt: new Date().toISOString(),
   };
 
   const current = readQueue();
   writeQueue([...current, entry]);
   return entry;
+}
+
+export function removeQueuedMutation(id: string): void {
+  const current = readQueue();
+  writeQueue(current.filter((item) => item.id !== id));
 }
 
 export async function flushQueue(supabase: SupabaseClient): Promise<{
@@ -103,6 +114,16 @@ export async function flushQueue(supabase: SupabaseClient): Promise<{
           onConflict: "client_mutation_id",
           ignoreDuplicates: true,
         });
+
+      if (!error) {
+        syncedCount += 1;
+      } else {
+        remaining.push(item);
+      }
+    } else if (item.table === "dhis2_tallies") {
+      const { error } = await supabase.from("dhis2_tallies").upsert(item.payload, {
+        onConflict: "facility_id,period_month,indicator_code",
+      });
 
       if (!error) {
         syncedCount += 1;
