@@ -65,6 +65,41 @@ export default function ProviderDigitizePage() {
     };
   }, [previewUrl]);
 
+  // Realtime sync: if another staff member approves/updates this sheet, reflect it live
+  useEffect(() => {
+    if (!extraction?.id) return;
+
+    const channel = supabase
+      .channel(`extraction-live-${extraction.id}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "UPDATE",
+          schema: "public",
+          table: "register_extractions",
+          filter: `id=eq.${extraction.id}`,
+        },
+        (payload) => {
+          const updated = payload.new as Partial<ExtractionRecord>;
+          setExtraction((prev) => {
+            if (!prev || prev.id !== updated.id) return prev;
+            return {
+              ...prev,
+              ...updated,
+              extracted_rows: Array.isArray(updated.extracted_rows)
+                ? updated.extracted_rows
+                : prev.extracted_rows,
+            };
+          });
+        }
+      )
+      .subscribe();
+
+    return () => {
+      void supabase.removeChannel(channel);
+    };
+  }, [extraction?.id, supabase]);
+
   async function handleSearchPatient() {
     const q = patientQuery.trim();
     if (!q) return;
