@@ -19,9 +19,21 @@ import {
   type PatientCandidate,
 } from "@/lib/patients/duplicateCheck";
 
-function generateHealthPadId() {
+function generateHpId() {
   const num = Math.floor(1000 + Math.random() * 9000);
   return `HP-${num}-NG`;
+}
+
+function normalizePhone(raw: string): string | null {
+  const digits = raw.replace(/\D/g, "");
+  if (!digits) return null;
+  if (digits.startsWith("234") && digits.length >= 13) {
+    return `+${digits}`;
+  }
+  if (digits.startsWith("0") && digits.length === 11) {
+    return `+234${digits.slice(1)}`;
+  }
+  return digits;
 }
 
 function NewPatientForm() {
@@ -32,7 +44,7 @@ function NewPatientForm() {
   const [phone, setPhone] = useState(searchParams.get("q") || "");
   const [sex, setSex] = useState<"F" | "M">("F");
   const [dateOfBirth, setDateOfBirth] = useState("");
-  const [consentRecorded, setConsentRecorded] = useState(false);
+  const [consentGiven, setConsentGiven] = useState(false);
 
   const [duplicates, setDuplicates] = useState<DuplicateHit[]>([]);
   const [overrideConfirmed, setOverrideConfirmed] = useState(false);
@@ -44,7 +56,7 @@ function NewPatientForm() {
   const [copiedCode, setCopiedCode] = useState(false);
   const [createdFolder, setCreatedFolder] = useState<{
     id: string;
-    healthpadId: string;
+    hpId: string;
     activationCode?: string;
   } | null>(null);
 
@@ -52,18 +64,34 @@ function NewPatientForm() {
     setCheckingDupes(true);
     const { data } = await supabase
       .from("patients")
-      .select("id, healthpad_id, full_name, phone, sex, date_of_birth")
+      .select("id, hp_id, full_name, phone_normalized, sex, date_of_birth")
       .eq("facility_id", facilityId)
       .limit(200);
     setCheckingDupes(false);
 
+    const candidates: PatientCandidate[] = ((data ?? []) as Array<{
+      id: string;
+      hp_id?: string | null;
+      full_name?: string | null;
+      phone_normalized?: string | null;
+      sex?: string | null;
+      date_of_birth?: string | null;
+    }>).map((row) => ({
+      id: row.id,
+      healthpad_id: row.hp_id ?? undefined,
+      full_name: row.full_name ?? undefined,
+      phone: row.phone_normalized ?? undefined,
+      sex: row.sex ?? undefined,
+      date_of_birth: row.date_of_birth ?? undefined,
+    }));
+
     const hits = scoreDuplicateCandidates(
       {
         fullName: fullName.trim(),
-        phone: phone.trim(),
+        phone: normalizePhone(phone) ?? phone.trim(),
         dateOfBirth: dateOfBirth || undefined,
       },
-      (data as PatientCandidate[]) ?? []
+      candidates
     );
     setDuplicates(hits);
     return hits;
@@ -117,7 +145,7 @@ function NewPatientForm() {
       setError("Please enter the patient's full name.");
       return;
     }
-    if (!consentRecorded) {
+    if (!consentGiven) {
       setError("Please tick the permission box before saving this folder.");
       return;
     }
@@ -135,7 +163,7 @@ function NewPatientForm() {
 
     const { data: profile } = await supabase
       .from("profiles")
-      .select("facility_id")
+      .select("facility_id, facility_code")
       .eq("id", user.id)
       .single();
 
@@ -156,21 +184,23 @@ function NewPatientForm() {
       }
     }
 
-    const healthpadId = generateHealthPadId();
+    const hpId = generateHpId();
+    const normalizedPhone = normalizePhone(phone);
 
     const { data: created, error: insertError } = await supabase
       .from("patients")
       .insert({
         facility_id: profile.facility_id,
-        healthpad_id: healthpadId,
+        facility_code: profile.facility_code ?? null,
+        hp_id: hpId,
         full_name: fullName.trim(),
-        phone: phone.trim() || null,
+        phone_normalized: normalizedPhone,
         sex,
         date_of_birth: dateOfBirth || null,
-        consent_recorded: true,
+        consent_given: true,
         created_by: user.id,
       })
-      .select("id, healthpad_id")
+      .select("id, hp_id")
       .single();
 
     if (insertError || !created) {
@@ -179,19 +209,19 @@ function NewPatientForm() {
       return;
     }
 
-    const resolvedHealthpadId = created.healthpad_id || healthpadId;
+    const resolvedHpId = created.hp_id || hpId;
     const activationCode = await issueActivationCode(created.id);
 
     setSubmitting(false);
     setCreatedFolder({
       id: created.id,
-      healthpadId: resolvedHealthpadId,
+      hpId: resolvedHpId,
       activationCode,
     });
     setFullName("");
     setPhone("");
     setDateOfBirth("");
-    setConsentRecorded(false);
+    setConsentGiven(false);
     setDuplicates([]);
     setOverrideConfirmed(false);
   }
@@ -218,7 +248,7 @@ function NewPatientForm() {
               <div className="text-sm space-y-1">
                 <p className="font-semibold">Folder ready</p>
                 <p className="font-mono text-xs">
-                  Patient ID: {createdFolder.healthpadId}
+                  Patient ID: {createdFolder.hpId}
                 </p>
                 {createdFolder.activationCode && (
                   <div className="pt-1 flex flex-wrap items-center gap-2">
@@ -396,8 +426,8 @@ function NewPatientForm() {
         <label className="flex items-start gap-2.5 p-3.5 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] text-xs text-[#0A1628]">
           <input
             type="checkbox"
-            checked={consentRecorded}
-            onChange={(e) => setConsentRecorded(e.target.checked)}
+            checked={consentGiven}
+            onChange={(e) => setConsentGiven(e.target.checked)}
             className="mt-0.5 rounded border-[#CBD5E1]"
           />
           <span>
