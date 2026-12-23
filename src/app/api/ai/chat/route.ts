@@ -1,14 +1,40 @@
 import { NextRequest, NextResponse } from "next/server";
 
+type PatientContext = {
+  hp_id?: string | null;
+  blood_group?: string | null;
+  genotype?: string | null;
+  allergies?: string[] | null;
+  chronic_conditions?: string[] | null;
+};
+
+type RecordItem = {
+  record_type: string;
+  title: string;
+  facility_name: string;
+  notes?: string | null;
+  created_at: string;
+};
+
 export async function POST(req: NextRequest) {
   try {
-    const { question, vitals, records } = await req.json();
-    const apiKey = process.env.GEMINI_API_KEY;
-    const model = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
+    const body = (await req.json().catch(() => ({}))) as {
+      question?: string;
+      vitals?: PatientContext;
+      patientSummary?: PatientContext;
+      records?: RecordItem[];
+    };
 
-    if (!question?.trim()) {
+    const question = body.question?.trim();
+    if (!question) {
       return NextResponse.json({ error: "Question is required" }, { status: 400 });
     }
+
+    const vitals = body.vitals ?? body.patientSummary ?? {};
+    const records = Array.isArray(body.records) ? body.records : [];
+
+    const apiKey = process.env.GEMINI_API_KEY;
+    const model = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
 
     if (!apiKey) {
       return NextResponse.json({
@@ -19,24 +45,19 @@ export async function POST(req: NextRequest) {
 
     const contextSummary = `
 PATIENT VITALS:
-- Blood Group: ${vitals?.blood_group || "Unknown"}
-- Genotype: ${vitals?.genotype || "Unknown"}
-- Allergies: ${vitals?.allergies?.length ? vitals.allergies.join(", ") : "None listed"}
-- Chronic Conditions: ${vitals?.chronic_conditions?.length ? vitals.chronic_conditions.join(", ") : "None listed"}
+- HealthPad ID: ${vitals.hp_id || "Unknown"}
+- Blood Group: ${vitals.blood_group || "Unknown"}
+- Genotype: ${vitals.genotype || "Unknown"}
+- Allergies: ${vitals.allergies?.length ? vitals.allergies.join(", ") : "None listed"}
+- Chronic Conditions: ${vitals.chronic_conditions?.length ? vitals.chronic_conditions.join(", ") : "None listed"}
 
-MEDICAL RECORDS (${records?.length || 0} total):
+MEDICAL RECORDS (${records.length} total):
 ${
-  records?.length
+  records.length
     ? records
         .slice(0, 10)
         .map(
-          (r: {
-            record_type: string;
-            title: string;
-            facility_name: string;
-            notes?: string;
-            created_at: string;
-          }) =>
+          (r) =>
             `- [${r.record_type.toUpperCase()}] ${r.title} at ${r.facility_name} (${new Date(
               r.created_at
             ).toLocaleDateString()}): ${r.notes || "No notes"}`
