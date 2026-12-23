@@ -29,7 +29,7 @@ export default function OpenGraphImage() {
         >
           <div
             style={{
-              display: "inline-flex",
+              display: "flex",
               alignItems: "center",
               gap: "10px",
               padding: "8px 14px",
