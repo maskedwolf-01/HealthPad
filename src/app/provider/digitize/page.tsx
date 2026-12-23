@@ -36,8 +36,8 @@ type ExtractionRecord = {
 type LinkedPatient = {
   id: string;
   full_name: string;
-  healthpad_id: string;
-  phone: string | null;
+  hp_id: string;
+  phone_normalized: string | null;
 };
 
 export default function ProviderDigitizePage() {
@@ -73,9 +73,9 @@ export default function ProviderDigitizePage() {
 
     const { data } = await supabase
       .from("patients")
-      .select("id, full_name, healthpad_id, phone")
+      .select("id, full_name, hp_id, phone_normalized")
       .or(
-        `full_name.ilike.%${q}%,healthpad_id.ilike.%${q}%,phone.ilike.%${q}%`
+        `full_name.ilike.%${q}%,hp_id.ilike.%${q}%,phone_normalized.ilike.%${q}%`
       )
       .limit(5);
 
@@ -410,7 +410,7 @@ export default function ProviderDigitizePage() {
                         {linkedPatient.full_name}
                       </span>
                       <span className="ml-2 font-mono text-[11px] text-[#006EFF]">
-                        {linkedPatient.healthpad_id}
+                        {linkedPatient.hp_id}
                       </span>
                     </div>
                     <button
@@ -468,7 +468,7 @@ export default function ProviderDigitizePage() {
                               {p.full_name}
                             </span>
                             <span className="font-mono text-[11px] text-[#006EFF]">
-                              {p.healthpad_id}
+                              {p.hp_id}
                             </span>
                           </button>
                         ))}
