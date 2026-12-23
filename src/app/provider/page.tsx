@@ -98,8 +98,8 @@ export default function ProviderOverviewPage() {
           .from("encounters")
           .select("id", { count: "exact", head: true })
           .eq("facility_id", facilityId)
-          .gte("recorded_at", monthStart)
-          .lt("recorded_at", nextMonthStart),
+          .gte("created_at", monthStart)
+          .lt("created_at", nextMonthStart),
       ]);
 
       if (!active) return;
