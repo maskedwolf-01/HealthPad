@@ -20,6 +20,7 @@ import {
 } from "@phosphor-icons/react";
 import { createClient } from "@/lib/supabase/client";
 import CaraCopilotDrawer from "@/components/provider/CaraCopilotDrawer";
+import OfflineSyncBanner from "@/components/provider/OfflineSyncBanner";
 
 type StaffProfile = {
   id: string;
@@ -397,6 +398,7 @@ export default function ProviderLayout({
         </header>
 
         <main className="flex-1 px-4 py-6 sm:px-6 lg:px-8 max-w-6xl w-full mx-auto">
+          <OfflineSyncBanner />
           {children}
         </main>
       </div>
