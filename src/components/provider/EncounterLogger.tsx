@@ -1,7 +1,13 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
-import { Plus, CheckCircle, WarningCircle, CloudSlash } from "@phosphor-icons/react";
+import {
+  Plus,
+  CheckCircle,
+  WarningCircle,
+  CloudSlash,
+  ShieldWarning,
+} from "@phosphor-icons/react";
 import { createClient } from "@/lib/supabase/client";
 import { enqueueMutation } from "@/lib/offline/queue";
 
@@ -26,6 +32,7 @@ type Props = {
   facilityId: string | null;
   facilityCode?: string | null;
   defaultService?: ServiceUnit;
+  knownAllergies?: string[];
   onCreated: (encounter: EncounterRecord) => void;
 };
 
@@ -92,6 +99,7 @@ export default function EncounterLogger({
   facilityId,
   facilityCode,
   defaultService = "outpatient",
+  knownAllergies = [],
   onCreated,
 }: Props) {
   const supabase = useMemo(() => createClient(), []);
@@ -101,6 +109,7 @@ export default function EncounterLogger({
   const [primaryValue, setPrimaryValue] = useState("");
   const [secondaryValue, setSecondaryValue] = useState("");
   const [notes, setNotes] = useState("");
+  const [allergyNote, setAllergyNote] = useState("");
   const [followUpDate, setFollowUpDate] = useState("");
 
   const [saving, setSaving] = useState(false);
@@ -110,10 +119,27 @@ export default function EncounterLogger({
 
   const meta = SERVICE_FIELDS[serviceUnit];
 
+  const allergyConflict = useMemo(() => {
+    const combined = `${primaryValue} ${secondaryValue} ${notes}`.toLowerCase();
+    for (const allergy of knownAllergies) {
+      const term = allergy.trim().toLowerCase();
+      if (!term) continue;
+      if (combined.includes(term)) return allergy;
+      if (
+        term.includes("penicillin") &&
+        (combined.includes("amoxicillin") || combined.includes("ampicillin"))
+      ) {
+        return `${allergy} (beta-lactam cross-reactivity)`;
+      }
+    }
+    return null;
+  }, [knownAllergies, notes, primaryValue, secondaryValue]);
+
   function resetForm() {
     setPrimaryValue("");
     setSecondaryValue("");
     setNotes("");
+    setAllergyNote("");
     setFollowUpDate("");
     setOpen(false);
   }
@@ -144,6 +170,7 @@ export default function EncounterLogger({
     const vitalsJson = {
       primary: primaryValue.trim() || null,
       secondary: secondaryValue.trim() || null,
+      allergies_reported: allergyNote.trim() || null,
       follow_up_date: followUpDate || null,
     };
 
@@ -345,6 +372,15 @@ export default function EncounterLogger({
             </div>
           </div>
 
+          {allergyConflict && (
+            <div className="p-3 rounded-lg bg-red-50 border border-red-300 text-xs text-red-800 flex items-start gap-2">
+              <ShieldWarning weight="fill" className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
+              <span>
+                Prior note mentions allergy to <strong>{allergyConflict}</strong>. Confirm verbally before prescribing.
+              </span>
+            </div>
+          )}
+
           {error && (
             <div className="p-3 rounded-lg bg-red-50 border border-red-200 text-xs text-red-700 flex items-start gap-2">
               <WarningCircle className="w-4 h-4 shrink-0 mt-0.5" />
@@ -405,6 +441,19 @@ export default function EncounterLogger({
                 className="w-full h-10 px-3 rounded-lg border border-[#CBD5E1] text-sm focus:outline-none focus:border-[#006EFF]"
               />
             </div>
+          </div>
+
+          <div className="space-y-1">
+            <label className="text-xs font-semibold text-[#0A1628]">
+              Reported Allergy / Reaction (optional)
+            </label>
+            <input
+              type="text"
+              value={allergyNote}
+              onChange={(e) => setAllergyNote(e.target.value)}
+              placeholder="e.g. None reported today, or Penicillin"
+              className="w-full h-10 px-3 rounded-lg border border-[#CBD5E1] text-sm focus:outline-none focus:border-[#006EFF]"
+            />
           </div>
 
           <div className="flex justify-end gap-2 pt-1">
