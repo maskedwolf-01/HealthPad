@@ -18,11 +18,11 @@ import { createClient } from "@/lib/supabase/client";
 
 type PatientMatch = {
   id: string;
-  healthpad_id?: string | null;
-  full_name?: string | null;
-  phone?: string | null;
-  sex?: string | null;
-  date_of_birth?: string | null;
+  hp_id: string | null;
+  full_name: string | null;
+  phone_normalized: string | null;
+  sex: string | null;
+  date_of_birth: string | null;
 };
 
 const SCANNER_ELEMENT_ID = "healthpad-qr-reader";
@@ -64,9 +64,9 @@ export default function ProviderScanPage() {
 
     const { data, error: dbError } = await supabase
       .from("patients")
-      .select("id, healthpad_id, full_name, phone, sex, date_of_birth")
+      .select("id, hp_id, full_name, phone_normalized, sex, date_of_birth")
       .or(
-        `id.eq.${/^[0-9a-f-]{36}$/i.test(cleaned) ? cleaned : "00000000-0000-0000-0000-000000000000"},healthpad_id.ilike.%${cleaned}%,phone.ilike.%${cleaned}%,full_name.ilike.%${cleaned}%`
+        `id.eq.${/^[0-9a-f-]{36}$/i.test(cleaned) ? cleaned : "00000000-0000-0000-0000-000000000000"},hp_id.ilike.%${cleaned}%,phone_normalized.ilike.%${cleaned}%,full_name.ilike.%${cleaned}%`
       )
       .limit(10);
 
@@ -82,7 +82,7 @@ export default function ProviderScanPage() {
       return;
     }
 
-    const rows = data ?? [];
+    const rows = (data as PatientMatch[]) ?? [];
     setMatches(rows);
 
     if (autoOpenSingle && rows.length === 1) {
@@ -134,9 +134,7 @@ export default function ProviderScanPage() {
           await stopScanner();
           await runLookup(normalized, true);
         },
-        () => {
-          // Per-frame decode misses are normal while framing the QR code
-        }
+        () => {}
       );
     } catch (err) {
       await stopScanner();
@@ -249,7 +247,7 @@ export default function ProviderScanPage() {
                           {m.full_name || "Unnamed Patient"}
                         </p>
                         <p className="text-xs font-mono text-[#64748B] truncate">
-                          {m.healthpad_id || m.id} · {m.phone || "No phone"}
+                          {m.hp_id || m.id} · {m.phone_normalized || "No phone"}
                         </p>
                       </div>
                       <div className="flex items-center gap-2 shrink-0">
