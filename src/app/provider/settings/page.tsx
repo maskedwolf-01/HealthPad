@@ -57,9 +57,11 @@ export default function ProviderSettingsPage() {
   const [pinMsg, setPinMsg] = useState<{ type: "ok" | "err"; text: string } | null>(null);
 
   // Password change
+  const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [savingPassword, setSavingPassword] = useState(false);
+  const [sendingRecovery, setSendingRecovery] = useState(false);
   const [passwordMsg, setPasswordMsg] = useState<{ type: "ok" | "err"; text: string } | null>(null);
 
   // Facility details (facility_head only)
@@ -185,20 +187,53 @@ export default function ProviderSettingsPage() {
     e.preventDefault();
     setPasswordMsg(null);
 
+    if (!profile?.email) {
+      setPasswordMsg({
+        type: "err",
+        text: "No email address found for this account.",
+      });
+      return;
+    }
+
+    if (!currentPassword) {
+      setPasswordMsg({
+        type: "err",
+        text: "Enter your current password to confirm this change.",
+      });
+      return;
+    }
+
     if (newPassword.length < 8) {
       setPasswordMsg({
         type: "err",
-        text: "Password must be at least 8 characters.",
+        text: "New password must be at least 8 characters.",
       });
       return;
     }
 
     if (newPassword !== confirmPassword) {
-      setPasswordMsg({ type: "err", text: "Passwords do not match." });
+      setPasswordMsg({ type: "err", text: "New passwords do not match." });
       return;
     }
 
     setSavingPassword(true);
+
+    // 1. Re-authenticate with current password so an open shared tablet cannot silently swap credentials
+    const { error: reauthError } = await supabase.auth.signInWithPassword({
+      email: profile.email,
+      password: currentPassword,
+    });
+
+    if (reauthError) {
+      setSavingPassword(false);
+      setPasswordMsg({
+        type: "err",
+        text: "Current password is incorrect.",
+      });
+      return;
+    }
+
+    // 2. Update to the new password
     const { error } = await supabase.auth.updateUser({
       password: newPassword,
     });
@@ -209,9 +244,31 @@ export default function ProviderSettingsPage() {
       return;
     }
 
+    setCurrentPassword("");
     setNewPassword("");
     setConfirmPassword("");
     setPasswordMsg({ type: "ok", text: "Password updated successfully." });
+  }
+
+  async function handleSendRecoveryEmail() {
+    if (!profile?.email) return;
+    setPasswordMsg(null);
+    setSendingRecovery(true);
+
+    const { error } = await supabase.auth.resetPasswordForEmail(profile.email, {
+      redirectTo: `${window.location.origin}/auth/callback?next=/provider/settings`,
+    });
+    setSendingRecovery(false);
+
+    if (error) {
+      setPasswordMsg({ type: "err", text: error.message });
+      return;
+    }
+
+    setPasswordMsg({
+      type: "ok",
+      text: `Recovery link sent to ${profile.email}. Check your inbox.`,
+    });
   }
 
   async function handleSaveFacility(e: React.FormEvent) {
@@ -421,6 +478,19 @@ export default function ProviderSettingsPage() {
         </div>
 
         <form onSubmit={handleChangePassword} className="space-y-4 max-w-xl">
+          <div className="space-y-1">
+            <label className="text-xs font-semibold text-[#0A1628]">
+              Current Password
+            </label>
+            <input
+              type="password"
+              value={currentPassword}
+              onChange={(e) => setCurrentPassword(e.target.value)}
+              placeholder="Verify your current password"
+              className="w-full h-11 px-3.5 rounded-xl border border-[#CBD5E1] text-sm focus:outline-none focus:border-[#006EFF]"
+            />
+          </div>
+
           <div className="grid sm:grid-cols-2 gap-4">
             <div className="space-y-1">
               <label className="text-xs font-semibold text-[#0A1628]">
@@ -464,13 +534,22 @@ export default function ProviderSettingsPage() {
             </p>
           )}
 
-          <div>
+          <div className="flex flex-wrap items-center gap-3">
             <button
               type="submit"
               disabled={savingPassword}
               className="px-5 py-2.5 rounded-full bg-[#006EFF] text-white text-xs font-bold hover:bg-[#0058CC] disabled:opacity-60"
             >
               {savingPassword ? "Updating..." : "Update Password"}
+            </button>
+
+            <button
+              type="button"
+              disabled={sendingRecovery}
+              onClick={() => void handleSendRecoveryEmail()}
+              className="px-4 py-2.5 rounded-full border border-[#E2E8F0] bg-white text-xs font-semibold text-[#0A1628] hover:border-[#006EFF] disabled:opacity-60"
+            >
+              {sendingRecovery ? "Sending email..." : "Send recovery email instead"}
             </button>
           </div>
         </form>
