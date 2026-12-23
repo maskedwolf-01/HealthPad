@@ -9,13 +9,6 @@ const manrope = Manrope({
   variable: "--font-manrope",
 });
 
-const OG_IMAGE = {
-  url: "/images/logo-blue.png", // Or swap to a 1200x630 banner in public/images/og-cover.png
-  width: 1200,
-  height: 630,
-  alt: "HealthPad — Unified patient records and clinic workspace",
-};
-
 export const metadata: Metadata = {
   metadataBase: new URL("https://healthpad-omega.vercel.app"),
   title: {
@@ -31,14 +24,12 @@ export const metadata: Metadata = {
     url: "https://healthpad-omega.vercel.app",
     siteName: "HealthPad",
     type: "website",
-    images: [OG_IMAGE],
   },
   twitter: {
     card: "summary_large_image",
     title: "HealthPad — Unified Patient Records & Clinic Workspace",
     description:
       "Digital patient records, offline clinic sync, and automated monthly reporting for Nigeria.",
-    images: [OG_IMAGE.url],
   },
 };
 
