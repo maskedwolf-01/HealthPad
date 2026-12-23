@@ -30,8 +30,8 @@ type SavedRecord = {
   patient_id: string | null;
   patients?: {
     full_name: string;
-    healthpad_id: string;
-    phone: string | null;
+    hp_id: string;
+    phone_normalized: string | null;
   } | null;
 };
 
@@ -69,7 +69,7 @@ export default function ProviderRecordsLibraryPage() {
       const { data } = await supabase
         .from("register_extractions")
         .select(
-          "id, register_type, source_file_name, status, flagged_count, extracted_rows, created_at, patient_id, patients(full_name, healthpad_id, phone)"
+          "id, register_type, source_file_name, status, flagged_count, extracted_rows, created_at, patient_id, patients(full_name, hp_id, phone_normalized)"
         )
         .eq("facility_id", profile.facility_id)
         .order("created_at", { ascending: false });
@@ -93,8 +93,8 @@ export default function ProviderRecordsLibraryPage() {
     const inFile = (rec.source_file_name || "").toLowerCase().includes(q);
     const inPatient =
       (rec.patients?.full_name || "").toLowerCase().includes(q) ||
-      (rec.patients?.healthpad_id || "").toLowerCase().includes(q) ||
-      (rec.patients?.phone || "").toLowerCase().includes(q);
+      (rec.patients?.hp_id || "").toLowerCase().includes(q) ||
+      (rec.patients?.phone_normalized || "").toLowerCase().includes(q);
     const inRows = (rec.extracted_rows ?? []).some(
       (r) =>
         (r.patient_name || "").toLowerCase().includes(q) ||
@@ -221,7 +221,7 @@ export default function ProviderRecordsLibraryPage() {
                   {rec.patients ? (
                     <p className="text-[11px] text-[#475569] mt-1 inline-flex items-center gap-1">
                       <User className="w-3 h-3 text-[#006EFF]" />
-                      {rec.patients.full_name} · {rec.patients.healthpad_id}
+                      {rec.patients.full_name} · {rec.patients.hp_id}
                     </p>
                   ) : (
                     <p className="text-[11px] text-[#64748B] mt-1">
@@ -257,7 +257,7 @@ export default function ProviderRecordsLibraryPage() {
                   {selected.patients && (
                     <span className="px-2.5 py-1 rounded-lg bg-[#EFF6FF] border border-[#BFDBFE] text-[11px] font-semibold text-[#006EFF]">
                       Linked: {selected.patients.full_name} (
-                      {selected.patients.healthpad_id})
+                      {selected.patients.hp_id})
                     </span>
                   )}
                 </div>
