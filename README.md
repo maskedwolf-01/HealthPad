@@ -28,21 +28,24 @@ Frontline PHCCs rely heavily on handwritten patient folders, separate service re
 - **Unified Multi-Service Timeline:** Logs antenatal care, family planning, routine immunisation, and outpatient visits inside one structured patient record.
 - **AI-Assisted Paper Digitization (Human-in-the-Loop):** Photograph legacy paper cards, prescriptions, or register pages to extract structured fields. Every AI-extracted field is shown **side-by-side with the original photo** for staff sign-off before saving—ensuring handwritten ambiguity never silently corrupts a record.
 - **Automated Daily Tallies & DHIS2-Ready Reporting:** Categorizes every visit by service area and generates reconciled monthly summary reports with anomaly checks.
-- **Offline-Resilient Workflows:** Designed for standard Android smartphones, tablets, and clinic PCs with offline capture and automatic sync when connectivity returns.
+- **Offline-Resilient Workflows:** Designed for standard Android smartphones, tablets, and clinic PCs with offline capture, `Cache-Control: no-store` session fetches, silent tab-visibility refresh, and automatic sync on reconnect.
+- **Role-Gated Governance & Shared-Desk Lock:** Separates Officer-in-Charge (`facility_head`) controls—such as `Staff & Invites` and clinic metadata editing—from standard staff account management, with password re-authentication, email recovery (`/auth/callback`), and database-backed 4-digit shift PIN lock (`desk_locked` + RPCs) for shared clinic tablets.
+- **Read-Only Patient Portal (`/patient/dashboard`):** Gives patients their QR health card, allergies, emergency contact, clinic-verified record timeline, access audit log, and an allergy-aware **Health Helper** chat with offline card fallback.
 
 ---
 
 ## Safety, Privacy & Non-Diagnostic Scope
 - **Non-Diagnostic Scope:** HealthPad operates strictly as an administrative records, digitization, and reporting assistant—it does **not** perform autonomous medical diagnosis or prescribing.
-- **NDPA-Aligned Privacy:** Built with role-based access control (records clerks, nurses, clinicians, facility heads), explicit patient consent for record sharing, encrypted handling, and database-level isolation.
+- **NDPA-Aligned Privacy:** Built with role-based access control (records clerks, nurses, clinicians, facility heads), explicit patient consent for record sharing, encrypted handling, cookie-backed patient sessions, and database-level isolation.
 
 ---
 
 ## Tech Stack & Hosting
 - **Framework:** Next.js (App Router), React, TypeScript
 - **Styling & Icons:** Tailwind CSS, Phosphor Icons
-- **Backend, Auth & Database:** Supabase (PostgreSQL + Auth + Row Level Security)
-- **AI Document Parsing:** Gemini Multimodal Vision (human-in-the-loop verification)
+- **Backend, Auth & Database:** Supabase (PostgreSQL, Auth, Realtime, Row Level Security, RPCs)
+- **AI Document Parsing & Assistant:** Gemini API (multimodal vision digitization with human-in-the-loop review + `/api/ai/chat`)
+- **QR & Utilities:** `qrcode.react`
 - **Hosting:** Vercel (HTTPS)
 
 ---
@@ -51,5 +54,42 @@ Frontline PHCCs rely heavily on handwritten patient folders, separate service re
 
 1. **Clone the repository:**
    ```bash
-   git clone https://github.com/maskedwolf-01/HealthPad
+   git clone [https://github.com/maskedwolf-01/HealthPad](https://github.com/maskedwolf-01/HealthPad)
    cd healthpad
+   ```
+
+2. **Install dependencies:**
+   ```bash
+   npm install
+   ```
+
+3. **Configure environment variables (`.env.local`):**
+   ```env
+   NEXT_PUBLIC_SUPABASE_URL=your_supabase_project_url
+   NEXT_PUBLIC_SUPABASE_ANON_KEY=your_supabase_anon_key
+   GEMINI_API_KEY=your_gemini_api_key
+   GEMINI_MODEL=gemini-3.5-flash-lite
+   ```
+
+4. **Apply database schema & RPCs in Supabase:**
+   - Ensure `profiles`, `facilities`, `patients`, `encounters`, `register_extractions`, and `access_logs` exist with Row Level Security enabled.
+   - Add `desk_locked boolean not null default false` on `profiles` and deploy `set_staff_quick_pin`, `verify_staff_quick_pin`, `lock_staff_desk`, and `unlock_staff_desk_with_pin` RPCs.
+   - In Supabase **Authentication -> URL Configuration -> Redirect URLs**, add `http://localhost:3000/auth/callback` and `https://healthpad-omega.vercel.app/auth/callback`.
+
+5. **Run the development server:**
+   ```bash
+   npm run dev
+   ```
+
+---
+
+## Key Routes
+- `/provider` — Clinic overview, counters, and realtime provider workspace
+- `/provider/scan` — QR scan & patient lookup
+- `/provider/patients/[id]` — Live patient folder, allergies, and visit history
+- `/provider/digitize` — Human-in-the-loop AI paper digitization
+- `/provider/reports` — DHIS2-ready summary reports
+- `/provider/staff` — Staff management & invites (`facility_head` only)
+- `/provider/settings` — Account profile, shift PIN, password re-auth/recovery, and clinic settings
+- `/auth/callback` — Auth code exchange for recovery/confirmation links
+- `/patient/dashboard` — Read-only patient health card, records timeline, audit log, and Health Helper
