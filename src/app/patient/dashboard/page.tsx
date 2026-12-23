@@ -11,13 +11,10 @@ import {
   WarningOctagon,
   ShieldCheck,
   CheckCircle,
-  Camera,
-  X,
   FirstAidKit,
   PhoneCall,
   Robot,
   PaperPlaneRight,
-  UploadSimple,
   Key,
 } from "@phosphor-icons/react";
 
@@ -70,21 +67,11 @@ export default function PatientDashboardPage() {
   const [sessionData, setSessionData] = useState<SessionPayload | null>(null);
   const [liveToast, setLiveToast] = useState<string | null>(null);
 
-  // Inline Patient ID + password sign-in state (until a dedicated /patient/login page exists)
+  // Patient ID + password sign-in state
   const [hpIdInput, setHpIdInput] = useState("");
   const [passwordInput, setPasswordInput] = useState("");
   const [authError, setAuthError] = useState("");
   const [signingIn, setSigningIn] = useState(false);
-
-  // Paper Scan Modal State
-  const [digitizeOpen, setDigitizeOpen] = useState(false);
-  const [paperTitle, setPaperTitle] = useState("");
-  const [paperFacility, setPaperFacility] = useState("");
-  const [paperNotes, setPaperNotes] = useState("");
-  const [paperType, setPaperType] = useState("paper_upload");
-  const [scanningPhoto, setScanningPhoto] = useState(false);
-  const [savingRecord, setSavingRecord] = useState(false);
-  const [saveError, setSaveError] = useState("");
 
   // Ask AI State
   const [messages, setMessages] = useState<ChatMessage[]>([
@@ -145,6 +132,7 @@ export default function PatientDashboardPage() {
       }
       setPasswordInput("");
       await loadSession();
+      showToast("Signed in to your HealthPad card");
     } catch {
       setAuthError("Network issue while signing in. Try again.");
     } finally {
@@ -155,73 +143,6 @@ export default function PatientDashboardPage() {
   async function handleLogout() {
     await fetch("/api/patient/logout", { method: "POST" }).catch(() => null);
     setSessionData(null);
-  }
-
-  async function handlePhotoUpload(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    setSaveError("");
-    setScanningPhoto(true);
-    const reader = new FileReader();
-    reader.onloadend = async () => {
-      try {
-        const res = await fetch("/api/ai/digitize", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            imageBase64: reader.result,
-            mimeType: file.type,
-          }),
-        });
-        const data = await res.json().catch(() => ({}));
-        if (data.title) setPaperTitle(data.title);
-        if (data.facility_name) setPaperFacility(data.facility_name);
-        if (data.notes) setPaperNotes(data.notes);
-        if (data.record_type) setPaperType(data.record_type);
-      } finally {
-        setScanningPhoto(false);
-      }
-    };
-    reader.readAsDataURL(file);
-  }
-
-  async function handleDigitizeSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    if (!sessionData) return;
-    setSavingRecord(true);
-    setSaveError("");
-
-    try {
-      const res = await fetch("/api/patient/records", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          facility_name: paperFacility.trim() || sessionData.patient.facility_name || "Paper Record",
-          record_type: paperType,
-          title: paperTitle.trim(),
-          notes: paperNotes.trim() || null,
-        }),
-      });
-      const payload = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        setSaveError(payload.error || "Could not save this record.");
-        return;
-      }
-
-      const created = payload.record as PatientRecordItem;
-      setSessionData((prev) =>
-        prev ? { ...prev, records: [created, ...prev.records] } : prev
-      );
-      setPaperTitle("");
-      setPaperFacility("");
-      setPaperNotes("");
-      setPaperType("paper_upload");
-      setDigitizeOpen(false);
-      showToast("Saved to your records timeline");
-    } finally {
-      setSavingRecord(false);
-    }
   }
 
   async function askAi(questionText: string) {
@@ -270,7 +191,6 @@ export default function PatientDashboardPage() {
     );
   }
 
-  // Patient ID + password sign-in gate (no Supabase Auth account creation required)
   if (!sessionData) {
     return (
       <div className="min-h-[100dvh] bg-[#F8FAFC] text-[#0A1628] flex flex-col">
@@ -350,6 +270,13 @@ export default function PatientDashboardPage() {
             >
               {signingIn ? "Checking..." : "View My Card"}
             </button>
+
+            <p className="text-center text-[11px] text-[#64748B]">
+              First time?{" "}
+              <Link href="/login/patient" className="font-bold text-[#006EFF] hover:underline">
+                Activate with clinic code
+              </Link>
+            </p>
           </form>
         </main>
       </div>
@@ -357,10 +284,7 @@ export default function PatientDashboardPage() {
   }
 
   const { patient, records, logs } = sessionData;
-  const qrUrl =
-    typeof window !== "undefined"
-      ? `${window.location.origin}/provider/patient/${patient.hp_id}`
-      : `https://healthpad-omega.vercel.app/provider/patient/${patient.hp_id}`;
+  const qrPayload = `HEALTHPAD:${patient.hp_id}`;
 
   return (
     <div className="min-h-[100dvh] bg-[#F8FAFC] text-[#0A1628] pb-24">
@@ -423,14 +347,14 @@ export default function PatientDashboardPage() {
 
                 <div className="bg-white border-2 border-[#E2E8F0] rounded-2xl p-4 flex flex-col items-center justify-center gap-2">
                   <QRCodeSVG
-                    value={qrUrl}
+                    value={qrPayload}
                     size={180}
                     level="M"
                     fgColor="#0A1628"
                     bgColor="#FFFFFF"
                   />
                   <p className="text-[11px] font-semibold text-[#64748B]">
-                    Show this code at clinic check-in
+                    Show this QR at the clinic desk to open your folder
                   </p>
                 </div>
 
@@ -469,7 +393,7 @@ export default function PatientDashboardPage() {
                 <div className="flex items-center gap-2">
                   <ShieldCheck weight="fill" className="w-4 h-4 text-[#6EADFF]" />
                   <span className="text-white/80">
-                    Protected by your clinic-issued ID &amp; password
+                    Read-only card · Records are updated by your clinic
                   </span>
                 </div>
               </div>
@@ -503,17 +427,9 @@ export default function PatientDashboardPage() {
           <div className="space-y-4">
             <div className="flex items-center justify-between">
               <h2 className="text-lg font-bold text-[#0A1628]">My Records</h2>
-              <button
-                type="button"
-                onClick={() => {
-                  setSaveError("");
-                  setDigitizeOpen(true);
-                }}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[#006EFF] text-white text-xs font-bold shadow-sm"
-              >
-                <Camera weight="bold" className="w-4 h-4" />
-                Scan a Paper
-              </button>
+              <span className="text-[11px] font-semibold text-[#64748B]">
+                Updated by clinic
+              </span>
             </div>
 
             {records.length === 0 ? (
@@ -521,7 +437,7 @@ export default function PatientDashboardPage() {
                 <FirstAidKit weight="duotone" className="w-10 h-10 text-[#94A3B8] mx-auto" />
                 <p className="text-sm font-bold text-[#0A1628]">No records yet</p>
                 <p className="text-xs text-[#64748B]">
-                  Clinic visits and files linked to your ID will show up here.
+                  Visits and verified sheets logged by your clinic will appear here.
                 </p>
               </div>
             ) : (
@@ -562,7 +478,7 @@ export default function PatientDashboardPage() {
             <div>
               <h2 className="text-lg font-bold text-[#0A1628]">Health Helper</h2>
               <p className="text-xs text-[#64748B]">
-                Ask about your allergies, blood group, or linked clinic records.
+                Ask about your allergies, blood group, or clinic-recorded visits.
               </p>
             </div>
 
@@ -681,95 +597,6 @@ export default function PatientDashboardPage() {
           </div>
         )}
       </main>
-
-      {digitizeOpen && (
-        <div className="fixed inset-0 z-50 bg-[#0A1628]/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-4">
-          <div className="w-full max-w-[440px] bg-white rounded-[24px] p-5 space-y-4 shadow-2xl">
-            <div className="flex items-center justify-between">
-              <div>
-                <h3 className="text-base font-bold text-[#0A1628]">
-                  Add a Paper Record
-                </h3>
-                <p className="text-[11px] text-[#64748B]">
-                  Snap or pick a photo to prefill details.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setDigitizeOpen(false)}
-                className="p-1 text-[#64748B]"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            {saveError && (
-              <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700">
-                {saveError}
-              </div>
-            )}
-
-            <label className="flex items-center justify-center gap-2 w-full py-3.5 px-4 rounded-xl border-2 border-dashed border-[#006EFF]/40 bg-[#EFF6FF] text-[#006EFF] text-xs font-bold cursor-pointer hover:bg-[#DEECFF] transition-colors">
-              <UploadSimple weight="bold" className="w-4 h-4" />
-              <span>
-                {scanningPhoto ? "Reading your paper..." : "Snap or Pick a Photo"}
-              </span>
-              <input
-                type="file"
-                accept="image/*"
-                capture="environment"
-                onChange={(e) => void handlePhotoUpload(e)}
-                className="hidden"
-              />
-            </label>
-
-            <form onSubmit={(e) => void handleDigitizeSubmit(e)} className="space-y-3">
-              <div className="space-y-1">
-                <label className="text-xs font-semibold">What is it for?</label>
-                <input
-                  type="text"
-                  required
-                  value={paperTitle}
-                  onChange={(e) => setPaperTitle(e.target.value)}
-                  placeholder="e.g. Malaria drugs or Blood test"
-                  className="w-full h-11 px-3.5 rounded-xl border border-[#CBD5E1] text-sm focus:outline-none focus:border-[#006EFF]"
-                />
-              </div>
-
-              <div className="space-y-1">
-                <label className="text-xs font-semibold">Hospital or Clinic Name</label>
-                <input
-                  type="text"
-                  required
-                  value={paperFacility}
-                  onChange={(e) => setPaperFacility(e.target.value)}
-                  placeholder="e.g. Modern Clinic Oye"
-                  className="w-full h-11 px-3.5 rounded-xl border border-[#CBD5E1] text-sm focus:outline-none focus:border-[#006EFF]"
-                />
-              </div>
-
-              <div className="space-y-1">
-                <label className="text-xs font-semibold">Details / Drugs</label>
-                <textarea
-                  rows={3}
-                  value={paperNotes}
-                  onChange={(e) => setPaperNotes(e.target.value)}
-                  placeholder="How to take it, dosage, or test results..."
-                  className="w-full p-3 rounded-xl border border-[#CBD5E1] text-sm focus:outline-none focus:border-[#006EFF]"
-                />
-              </div>
-
-              <button
-                type="submit"
-                disabled={savingRecord || scanningPhoto}
-                className="w-full h-11 rounded-full bg-[#006EFF] text-white text-sm font-bold hover:bg-[#0058CC] disabled:opacity-60"
-              >
-                {savingRecord ? "Saving..." : "Save Record"}
-              </button>
-            </form>
-          </div>
-        </div>
-      )}
 
       <nav className="fixed bottom-0 inset-x-0 z-40 bg-white border-t border-[#E2E8F0]">
         <div className="max-w-[520px] mx-auto grid grid-cols-4 h-16">
