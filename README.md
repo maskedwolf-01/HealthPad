@@ -26,11 +26,12 @@ Frontline PHCCs rely heavily on handwritten patient folders, separate service re
 - **Single Lifelong Patient Identity (`HP-XXXX-NG`):** Every patient gets one permanent HealthPad ID linked to a scannable QR card and searchable by name, phone number, or card number.
 - **Duplicate Folder Detection:** Automatically checks names, phone numbers, ages, and visit histories at registration to prevent near-duplicate records.
 - **Unified Multi-Service Timeline:** Logs antenatal care, family planning, routine immunisation, and outpatient visits inside one structured patient record.
-- **AI-Assisted Paper Digitization (Human-in-the-Loop):** Photograph legacy paper cards, prescriptions, or register pages to extract structured fields. Every AI-extracted field is shown **side-by-side with the original photo** for staff sign-off before saving—ensuring handwritten ambiguity never silently corrupts a record.
+- **Cara AI Copilot (`/api/provider/cara`):** Provider-side clinic assistant drawer inside the dashboard to support staff workflows, lookups, and operational queries.
+- **AI-Assisted Paper Digitization (`/api/provider/digitize`):** Photograph legacy paper cards, prescriptions, or register pages to extract structured fields. Every AI-extracted field is shown **side-by-side with the original photo** for staff sign-off before saving—ensuring handwritten ambiguity never silently corrupts a record.
 - **Automated Daily Tallies & DHIS2-Ready Reporting:** Categorizes every visit by service area and generates reconciled monthly summary reports with anomaly checks.
 - **Offline-Resilient Workflows:** Designed for standard Android smartphones, tablets, and clinic PCs with offline capture, `Cache-Control: no-store` session fetches, silent tab-visibility refresh, and automatic sync on reconnect.
 - **Role-Gated Governance & Shared-Desk Lock:** Separates Officer-in-Charge (`facility_head`) controls—such as `Staff & Invites` and clinic metadata editing—from standard staff account management, with password re-authentication, email recovery (`/auth/callback`), and database-backed 4-digit shift PIN lock (`desk_locked` + RPCs) for shared clinic tablets.
-- **Read-Only Patient Portal (`/patient/dashboard`):** Gives patients their QR health card, allergies, emergency contact, clinic-verified record timeline, access audit log, and an allergy-aware **Health Helper** chat with offline card fallback.
+- **Read-Only Patient Portal (`/patient/dashboard`):** Gives patients their QR health card, allergies, emergency contact, clinic-verified record timeline, access audit log, and an allergy-aware **Health Helper** chat (`/api/ai/chat`) with offline card fallback.
 
 ---
 
@@ -44,7 +45,10 @@ Frontline PHCCs rely heavily on handwritten patient folders, separate service re
 - **Framework:** Next.js (App Router), React, TypeScript
 - **Styling & Icons:** Tailwind CSS, Phosphor Icons
 - **Backend, Auth & Database:** Supabase (PostgreSQL, Auth, Realtime, Row Level Security, RPCs)
-- **AI Document Parsing & Assistant:** Gemini API (multimodal vision digitization with human-in-the-loop review + `/api/ai/chat`)
+- **AI Endpoints & Parsing:** Gemini API powers:
+  - `/api/provider/cara` — Clinic dashboard AI copilot for staff
+  - `/api/provider/digitize` — Multimodal vision digitization with human-in-the-loop verification
+  - `/api/ai/chat` — Patient-facing Health Helper grounded in the patient's vitals, allergies, and records
 - **QR & Utilities:** `qrcode.react`
 - **Hosting:** Vercel (HTTPS)
 
@@ -83,8 +87,8 @@ Frontline PHCCs rely heavily on handwritten patient folders, separate service re
 
 ---
 
-## Key Routes
-- `/provider` — Clinic overview, counters, and realtime provider workspace
+## Key Routes & AI APIs
+- `/provider` — Clinic overview, counters, Cara copilot drawer, and realtime provider workspace
 - `/provider/scan` — QR scan & patient lookup
 - `/provider/patients/[id]` — Live patient folder, allergies, and visit history
 - `/provider/digitize` — Human-in-the-loop AI paper digitization
@@ -93,3 +97,6 @@ Frontline PHCCs rely heavily on handwritten patient folders, separate service re
 - `/provider/settings` — Account profile, shift PIN, password re-auth/recovery, and clinic settings
 - `/auth/callback` — Auth code exchange for recovery/confirmation links
 - `/patient/dashboard` — Read-only patient health card, records timeline, audit log, and Health Helper
+- `/api/provider/cara` — Clinic AI copilot route
+- `/api/provider/digitize` — Register/card vision extraction route
+- `/api/ai/chat` — Patient Health Helper chat route
