@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   UsersThree,
   Key,
@@ -37,6 +37,13 @@ const ROLE_LABELS: Record<string, string> = {
   data_officer: "Records & Reports Officer",
 };
 
+function sanitizeMembers(rows: StaffRow[]): StaffMember[] {
+  return rows.map(({ quick_pin_hash, ...rest }) => ({
+    ...rest,
+    has_pin: Boolean(quick_pin_hash),
+  }));
+}
+
 export default function ProviderStaffPage() {
   const supabase = useMemo(() => createClient(), []);
 
@@ -44,6 +51,7 @@ export default function ProviderStaffPage() {
   const [currentRole, setCurrentRole] = useState<string>("");
   const [facilityId, setFacilityId] = useState<string>("");
   const [staff, setStaff] = useState<StaffMember[]>([]);
+  const [loading, setLoading] = useState(true);
 
   // Invite generator
   const [inviteRole, setInviteRole] = useState("clerk");
@@ -58,14 +66,39 @@ export default function ProviderStaffPage() {
   const [pinStatus, setPinStatus] = useState("");
   const [savingPin, setSavingPin] = useState(false);
 
+  const loadRoster = useCallback(
+    async (facId: string, userId?: string) => {
+      const { data: members } = await supabase
+        .from("profiles")
+        .select("id, full_name, email, role, membership_status, quick_pin_hash")
+        .eq("facility_id", facId)
+        .order("full_name", { ascending: true });
+
+      if (members) {
+        const rows = members as StaffRow[];
+        setStaff(sanitizeMembers(rows));
+        if (userId) {
+          const me = rows.find((r) => r.id === userId);
+          if (me?.role) setCurrentRole(me.role);
+        }
+      }
+    },
+    [supabase]
+  );
+
+  // Initial load
   useEffect(() => {
     let active = true;
 
-    async function loadStaff() {
+    async function init() {
+      setLoading(true);
       const {
         data: { user },
       } = await supabase.auth.getUser();
-      if (!user || !active) return;
+      if (!user || !active) {
+        setLoading(false);
+        return;
+      }
       setCurrentUserId(user.id);
 
       const { data: me } = await supabase
@@ -74,32 +107,47 @@ export default function ProviderStaffPage() {
         .eq("id", user.id)
         .single();
 
-      if (!me?.facility_id || !active) return;
+      if (!me?.facility_id || !active) {
+        setLoading(false);
+        return;
+      }
       setCurrentRole(me.role);
       setFacilityId(me.facility_id);
 
-      const { data: members } = await supabase
-        .from("profiles")
-        .select("id, full_name, email, role, membership_status, quick_pin_hash")
-        .eq("facility_id", me.facility_id)
-        .order("full_name", { ascending: true });
-
-      if (members && active) {
-        const sanitized: StaffMember[] = (members as StaffRow[]).map(
-          ({ quick_pin_hash, ...rest }) => ({
-            ...rest,
-            has_pin: Boolean(quick_pin_hash),
-          })
-        );
-        setStaff(sanitized);
-      }
+      await loadRoster(me.facility_id, user.id);
+      if (active) setLoading(false);
     }
 
-    void loadStaff();
+    void init();
     return () => {
       active = false;
     };
-  }, [supabase]);
+  }, [loadRoster, supabase]);
+
+  // Realtime subscription: keep clinic team roster & current role live
+  useEffect(() => {
+    if (!facilityId) return;
+
+    const channel = supabase
+      .channel(`facility-staff-${facilityId}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "profiles",
+          filter: `facility_id=eq.${facilityId}`,
+        },
+        () => {
+          void loadRoster(facilityId, currentUserId || undefined);
+        }
+      )
+      .subscribe();
+
+    return () => {
+      void supabase.removeChannel(channel);
+    };
+  }, [currentUserId, facilityId, loadRoster, supabase]);
 
   async function handleGenerateInvite(e: React.FormEvent) {
     e.preventDefault();
@@ -163,6 +211,9 @@ export default function ProviderStaffPage() {
     setStaff((prev) =>
       prev.map((m) => (m.id === currentUserId ? { ...m, has_pin: true } : m))
     );
+    if (facilityId) {
+      void loadRoster(facilityId, currentUserId || undefined);
+    }
   }
 
   const isHead = currentRole === "facility_head";
@@ -342,33 +393,44 @@ export default function ProviderStaffPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-[#E2E8F0]">
-              {staff.map((m) => (
-                <tr key={m.id} className="hover:bg-[#F8FAFC]">
-                  <td className="px-5 py-3.5">
-                    <p className="font-semibold text-[#0A1628]">
-                      {m.full_name || "Unnamed Staff"}
-                    </p>
-                    <p className="text-xs text-[#64748B]">{m.email}</p>
-                  </td>
-                  <td className="px-5 py-3.5 text-xs font-medium text-[#0A1628]">
-                    {ROLE_LABELS[m.role] ?? m.role}
-                  </td>
-                  <td className="px-5 py-3.5 text-xs">
-                    {m.has_pin ? (
-                      <span className="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 font-semibold">
-                        PIN Set
-                      </span>
-                    ) : (
-                      <span className="px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 font-medium">
-                        Not set
-                      </span>
-                    )}
-                  </td>
-                  <td className="px-5 py-3.5 text-xs capitalize text-[#475569]">
-                    {m.membership_status}
+              {loading && staff.length === 0 ? (
+                <tr>
+                  <td
+                    colSpan={4}
+                    className="px-5 py-6 text-center text-xs text-[#64748B]"
+                  >
+                    Loading team list...
                   </td>
                 </tr>
-              ))}
+              ) : (
+                staff.map((m) => (
+                  <tr key={m.id} className="hover:bg-[#F8FAFC]">
+                    <td className="px-5 py-3.5">
+                      <p className="font-semibold text-[#0A1628]">
+                        {m.full_name || "Unnamed Staff"}
+                      </p>
+                      <p className="text-xs text-[#64748B]">{m.email}</p>
+                    </td>
+                    <td className="px-5 py-3.5 text-xs font-medium text-[#0A1628]">
+                      {ROLE_LABELS[m.role] ?? m.role}
+                    </td>
+                    <td className="px-5 py-3.5 text-xs">
+                      {m.has_pin ? (
+                        <span className="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 font-semibold">
+                          PIN Set
+                        </span>
+                      ) : (
+                        <span className="px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 font-medium">
+                          Not set
+                        </span>
+                      )}
+                    </td>
+                    <td className="px-5 py-3.5 text-xs capitalize text-[#475569]">
+                      {m.membership_status}
+                    </td>
+                  </tr>
+                ))
+              )}
             </tbody>
           </table>
         </div>
