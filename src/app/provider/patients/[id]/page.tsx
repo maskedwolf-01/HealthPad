@@ -115,6 +115,77 @@ export default function PatientChartPage() {
     };
   }, [patientId, supabase]);
 
+  // Realtime sync: live patient folder updates + encounter INSERT/UPDATE/DELETE
+  useEffect(() => {
+    if (!patientId) return;
+
+    const channel = supabase
+      .channel(`patient-folder-${patientId}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "UPDATE",
+          schema: "public",
+          table: "patients",
+          filter: `id=eq.${patientId}`,
+        },
+        (payload) => {
+          const updated = payload.new as Partial<PatientRecord>;
+          setPatient((prev) => (prev ? { ...prev, ...updated } : prev));
+        }
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "INSERT",
+          schema: "public",
+          table: "encounters",
+          filter: `patient_id=eq.${patientId}`,
+        },
+        (payload) => {
+          const incoming = payload.new as EncounterRecord;
+          setEncounters((prev) => {
+            if (prev.some((e) => e.id === incoming.id)) return prev;
+            return [incoming, ...prev];
+          });
+        }
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "UPDATE",
+          schema: "public",
+          table: "encounters",
+          filter: `patient_id=eq.${patientId}`,
+        },
+        (payload) => {
+          const updated = payload.new as EncounterRecord;
+          setEncounters((prev) =>
+            prev.map((e) => (e.id === updated.id ? { ...e, ...updated } : e))
+          );
+        }
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "DELETE",
+          schema: "public",
+          table: "encounters",
+          filter: `patient_id=eq.${patientId}`,
+        },
+        (payload) => {
+          const removedId = (payload.old as { id?: string } | null)?.id;
+          if (!removedId) return;
+          setEncounters((prev) => prev.filter((e) => e.id !== removedId));
+        }
+      )
+      .subscribe();
+
+    return () => {
+      void supabase.removeChannel(channel);
+    };
+  }, [patientId, supabase]);
+
   const filteredEncounters =
     serviceFilter === "ALL"
       ? encounters
@@ -241,7 +312,13 @@ export default function PatientChartPage() {
         patientId={patient.id}
         facilityId={patient.facility_id}
         facilityCode={patient.facility_code}
-        onCreated={(enc) => setEncounters((prev) => [enc, ...prev])}
+        knownAllergies={patient.allergies ?? []}
+        onCreated={(enc) =>
+          setEncounters((prev) => {
+            if (prev.some((e) => e.id === enc.id)) return prev;
+            return [enc, ...prev];
+          })
+        }
       />
 
       {/* Visit History */}
