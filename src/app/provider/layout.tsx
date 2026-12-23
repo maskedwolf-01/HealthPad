@@ -33,7 +33,6 @@ type StaffProfile = {
   facility_code: string | null;
   facility_name: string | null;
   has_quick_pin: boolean;
-  desk_locked: boolean;
 };
 
 type ProfileRow = Omit<StaffProfile, "has_quick_pin"> & {
@@ -47,6 +46,22 @@ type FacilityMeta = {
   lga_state: string;
   shared_device: boolean;
 };
+
+const DEVICE_ID_STORAGE_KEY = "hp_provider_device_id";
+
+function getOrCreateDeviceId(): string {
+  if (typeof window === "undefined") return "server";
+  const existing = window.localStorage.getItem(DEVICE_ID_STORAGE_KEY);
+  if (existing) return existing;
+
+  const generated =
+    typeof crypto !== "undefined" && "randomUUID" in crypto
+      ? crypto.randomUUID()
+      : `dev-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+
+  window.localStorage.setItem(DEVICE_ID_STORAGE_KEY, generated);
+  return generated;
+}
 
 const CORE_NAV = [
   { href: "/provider", label: "Overview", icon: SquaresFour },
@@ -82,6 +97,7 @@ export default function ProviderLayout({
   const router = useRouter();
   const supabase = useMemo(() => createClient(), []);
 
+  const [deviceId, setDeviceId] = useState<string>("");
   const [profile, setProfile] = useState<StaffProfile | null>(null);
   const [facility, setFacility] = useState<FacilityMeta | null>(null);
   const [loading, setLoading] = useState(true);
@@ -94,8 +110,13 @@ export default function ProviderLayout({
   const [pinError, setPinError] = useState("");
   const [verifyingPin, setVerifyingPin] = useState(false);
 
-  // 1. Initial auth, profile, and facility load
   useEffect(() => {
+    setDeviceId(getOrCreateDeviceId());
+  }, []);
+
+  // 1. Initial auth, profile, facility, and per-device lock state
+  useEffect(() => {
+    if (!deviceId) return;
     let active = true;
 
     async function loadWorkspace() {
@@ -111,7 +132,7 @@ export default function ProviderLayout({
       const { data: prof } = await supabase
         .from("profiles")
         .select(
-          "id, full_name, email, role, facility_id, facility_code, facility_name, quick_pin_hash, desk_locked"
+          "id, full_name, email, role, facility_id, facility_code, facility_name, quick_pin_hash"
         )
         .eq("id", user.id)
         .single();
@@ -133,7 +154,6 @@ export default function ProviderLayout({
         facility_code: row.facility_code,
         facility_name: row.facility_name,
         has_quick_pin: Boolean(row.quick_pin_hash),
-        desk_locked: Boolean(row.desk_locked),
       });
 
       const { data: fac } = await supabase
@@ -145,9 +165,20 @@ export default function ProviderLayout({
       if (!active) return;
       if (fac) {
         setFacility(fac);
-        setDeskLocked(Boolean(fac.shared_device && row.desk_locked));
-      } else {
-        setDeskLocked(false);
+
+        if (fac.shared_device) {
+          const { data: lockRow } = await supabase
+            .from("device_desk_locks")
+            .select("locked")
+            .eq("user_id", user.id)
+            .eq("device_id", deviceId)
+            .maybeSingle();
+
+          if (!active) return;
+          setDeskLocked(Boolean(lockRow?.locked));
+        } else {
+          setDeskLocked(false);
+        }
       }
 
       setLoading(false);
@@ -157,7 +188,7 @@ export default function ProviderLayout({
     return () => {
       active = false;
     };
-  }, [router, supabase]);
+  }, [deviceId, router, supabase]);
 
   // 2. Keep auth state synced across tabs (e.g. sign-out in another tab)
   useEffect(() => {
@@ -165,6 +196,7 @@ export default function ProviderLayout({
       data: { subscription },
     } = supabase.auth.onAuthStateChange((event) => {
       if (event === "SIGNED_OUT") {
+        setDeskLocked(false);
         router.replace("/login");
         router.refresh();
       }
@@ -175,7 +207,7 @@ export default function ProviderLayout({
     };
   }, [router, supabase]);
 
-  // 3. Realtime updates for the signed-in staff profile (including server-side desk_locked)
+  // 3. Realtime updates for the signed-in staff profile
   useEffect(() => {
     if (!profile?.id) return;
 
@@ -204,10 +236,35 @@ export default function ProviderLayout({
             facility_code: row.facility_code,
             facility_name: row.facility_name,
             has_quick_pin: Boolean(row.quick_pin_hash),
-            desk_locked: Boolean(row.desk_locked),
           });
+        }
+      )
+      .subscribe();
+
+    return () => {
+      void supabase.removeChannel(channel);
+    };
+  }, [profile?.id, router, supabase]);
+
+  // 4. Realtime updates for THIS device's lock row only
+  useEffect(() => {
+    if (!profile?.id || !deviceId) return;
+
+    const channel = supabase
+      .channel(`device-lock-${profile.id}-${deviceId}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "device_desk_locks",
+          filter: `user_id=eq.${profile.id}`,
+        },
+        (payload) => {
+          const row = payload.new as { device_id?: string; locked?: boolean } | null;
+          if (!row || row.device_id !== deviceId) return;
           if (facility?.shared_device) {
-            setDeskLocked(Boolean(row.desk_locked));
+            setDeskLocked(Boolean(row.locked));
           }
         }
       )
@@ -216,9 +273,9 @@ export default function ProviderLayout({
     return () => {
       void supabase.removeChannel(channel);
     };
-  }, [facility?.shared_device, profile?.id, router, supabase]);
+  }, [deviceId, facility?.shared_device, profile?.id, supabase]);
 
-  // 4. Realtime updates for the active facility metadata
+  // 5. Realtime updates for the active facility metadata
   useEffect(() => {
     if (!facility?.id) return;
 
@@ -237,8 +294,6 @@ export default function ProviderLayout({
           setFacility(updated);
           if (!updated.shared_device) {
             setDeskLocked(false);
-          } else if (profile?.desk_locked) {
-            setDeskLocked(true);
           }
         }
       )
@@ -247,24 +302,32 @@ export default function ProviderLayout({
     return () => {
       void supabase.removeChannel(channel);
     };
-  }, [facility?.id, profile?.desk_locked, supabase]);
+  }, [facility?.id, supabase]);
 
   async function handleLockDesk() {
-    if (!profile || lockingDesk) return;
+    if (!profile?.facility_id || !deviceId || lockingDesk) return;
     setPinError("");
     setPinInput("");
     setLockingDesk(true);
     setDeskLocked(true);
 
-    const { error } = await supabase.rpc("lock_staff_desk");
+    const { error } = await supabase.rpc("lock_device_desk", {
+      p_facility_id: profile.facility_id,
+      p_device_id: deviceId,
+    });
     setLockingDesk(false);
 
     if (error) {
-      // Fallback if RPC isn't deployed yet
-      await supabase
-        .from("profiles")
-        .update({ desk_locked: true })
-        .eq("id", profile.id);
+      await supabase.from("device_desk_locks").upsert(
+        {
+          user_id: profile.id,
+          facility_id: profile.facility_id,
+          device_id: deviceId,
+          locked: true,
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: "user_id,device_id" }
+      );
     }
   }
 
@@ -277,8 +340,11 @@ export default function ProviderLayout({
       return;
     }
 
+    if (!deviceId) return;
+
     setVerifyingPin(true);
-    const { data, error } = await supabase.rpc("unlock_staff_desk_with_pin", {
+    const { data, error } = await supabase.rpc("unlock_device_desk_with_pin", {
+      p_device_id: deviceId,
       p_pin: pinInput,
     });
     setVerifyingPin(false);
@@ -290,17 +356,15 @@ export default function ProviderLayout({
 
     setPinInput("");
     setDeskLocked(false);
-    setProfile((prev) => (prev ? { ...prev, desk_locked: false } : prev));
   }
 
   async function handleSignOut() {
-    if (profile?.id) {
+    if (deviceId) {
       await supabase
-        .from("profiles")
-        .update({ desk_locked: false })
-        .eq("id", profile.id)
+        .rpc("clear_device_desk_lock", { p_device_id: deviceId })
         .then(() => null, () => null);
     }
+    setDeskLocked(false);
     await supabase.auth.signOut();
     router.replace("/login");
     router.refresh();
