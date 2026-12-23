@@ -59,6 +59,7 @@ type SessionPayload = {
   patient: PatientCard;
   records: PatientRecordItem[];
   logs: AccessLogItem[];
+  synced_at?: string;
 };
 
 function buildOfflinePatientReply(question: string, data: SessionPayload): string {
@@ -117,18 +118,18 @@ export default function PatientDashboardPage() {
     }, 5000);
   }, []);
 
-  const loadSession = useCallback(async () => {
-    setLoading(true);
+  const loadSession = useCallback(async (quiet = false) => {
+    if (!quiet) setLoading(true);
     try {
       const res = await fetch("/api/patient/session", { cache: "no-store" });
       if (!res.ok) {
-        setSessionData(null);
+        if (!quiet) setSessionData(null);
         return;
       }
       const payload = (await res.json()) as SessionPayload;
       setSessionData(payload);
     } finally {
-      setLoading(false);
+      if (!quiet) setLoading(false);
     }
   }, []);
 
@@ -139,13 +140,24 @@ export default function PatientDashboardPage() {
   // Refresh cached session quietly when connectivity returns
   useEffect(() => {
     const onOnline = () => {
-      void loadSession().then(() => {
+      void loadSession(true).then(() => {
         showToast("Back online · Card synced");
       });
     };
     window.addEventListener("online", onOnline);
     return () => window.removeEventListener("online", onOnline);
   }, [loadSession, showToast]);
+
+  // Quietly refresh card when the patient returns to this tab
+  useEffect(() => {
+    const onVisibility = () => {
+      if (document.visibilityState === "visible" && navigator.onLine && sessionData) {
+        void loadSession(true);
+      }
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => document.removeEventListener("visibilitychange", onVisibility);
+  }, [loadSession, sessionData]);
 
   async function handlePatientLogin(e: React.FormEvent) {
     e.preventDefault();
