@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   MagnifyingGlass,
@@ -37,6 +37,7 @@ type SavedRecord = {
 
 export default function ProviderRecordsLibraryPage() {
   const supabase = useMemo(() => createClient(), []);
+  const [facilityId, setFacilityId] = useState<string | null>(null);
   const [records, setRecords] = useState<SavedRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
@@ -44,13 +45,39 @@ export default function ProviderRecordsLibraryPage() {
   const [statusFilter, setStatusFilter] = useState<string>("ALL");
   const [selected, setSelected] = useState<SavedRecord | null>(null);
 
+  const loadRecords = useCallback(
+    async (facId: string, showSpinner = false) => {
+      if (showSpinner) setLoading(true);
+
+      const { data } = await supabase
+        .from("register_extractions")
+        .select(
+          "id, register_type, source_file_name, status, flagged_count, extracted_rows, created_at, patient_id, patients(full_name, hp_id, phone_normalized)"
+        )
+        .eq("facility_id", facId)
+        .order("created_at", { ascending: false });
+
+      const rows = (data as unknown as SavedRecord[]) ?? [];
+      setRecords(rows);
+      setSelected((prev) => {
+        if (!prev) return rows[0] ?? null;
+        return rows.find((r) => r.id === prev.id) ?? rows[0] ?? null;
+      });
+      setLoading(false);
+    },
+    [supabase]
+  );
+
+  // Initial facility lookup + first load
   useEffect(() => {
-    async function loadRecords() {
+    let active = true;
+
+    async function init() {
       setLoading(true);
       const {
         data: { user },
       } = await supabase.auth.getUser();
-      if (!user) {
+      if (!user || !active) {
         setLoading(false);
         return;
       }
@@ -61,27 +88,47 @@ export default function ProviderRecordsLibraryPage() {
         .eq("id", user.id)
         .maybeSingle();
 
-      if (!profile?.facility_id) {
+      const facId =
+        (profile as { facility_id?: string | null } | null)?.facility_id ?? null;
+      if (!facId || !active) {
         setLoading(false);
         return;
       }
 
-      const { data } = await supabase
-        .from("register_extractions")
-        .select(
-          "id, register_type, source_file_name, status, flagged_count, extracted_rows, created_at, patient_id, patients(full_name, hp_id, phone_normalized)"
-        )
-        .eq("facility_id", profile.facility_id)
-        .order("created_at", { ascending: false });
-
-      const rows = (data as unknown as SavedRecord[]) ?? [];
-      setRecords(rows);
-      if (rows.length > 0) setSelected(rows[0]);
-      setLoading(false);
+      setFacilityId(facId);
+      await loadRecords(facId, true);
     }
 
-    loadRecords();
-  }, [supabase]);
+    void init();
+    return () => {
+      active = false;
+    };
+  }, [loadRecords, supabase]);
+
+  // Realtime subscription: keep register library & active preview fresh automatically
+  useEffect(() => {
+    if (!facilityId) return;
+
+    const channel = supabase
+      .channel(`records-library-${facilityId}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "register_extractions",
+          filter: `facility_id=eq.${facilityId}`,
+        },
+        () => {
+          void loadRecords(facilityId, false);
+        }
+      )
+      .subscribe();
+
+    return () => {
+      void supabase.removeChannel(channel);
+    };
+  }, [facilityId, loadRecords, supabase]);
 
   const filtered = records.filter((rec) => {
     if (typeFilter !== "ALL" && rec.register_type !== typeFilter) return false;
