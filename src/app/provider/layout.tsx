@@ -33,6 +33,7 @@ type StaffProfile = {
   facility_code: string | null;
   facility_name: string | null;
   has_quick_pin: boolean;
+  desk_locked: boolean;
 };
 
 type ProfileRow = Omit<StaffProfile, "has_quick_pin"> & {
@@ -88,6 +89,7 @@ export default function ProviderLayout({
   const [caraOpen, setCaraOpen] = useState(false);
 
   const [deskLocked, setDeskLocked] = useState(false);
+  const [lockingDesk, setLockingDesk] = useState(false);
   const [pinInput, setPinInput] = useState("");
   const [pinError, setPinError] = useState("");
   const [verifyingPin, setVerifyingPin] = useState(false);
@@ -109,7 +111,7 @@ export default function ProviderLayout({
       const { data: prof } = await supabase
         .from("profiles")
         .select(
-          "id, full_name, email, role, facility_id, facility_code, facility_name, quick_pin_hash"
+          "id, full_name, email, role, facility_id, facility_code, facility_name, quick_pin_hash, desk_locked"
         )
         .eq("id", user.id)
         .single();
@@ -131,6 +133,7 @@ export default function ProviderLayout({
         facility_code: row.facility_code,
         facility_name: row.facility_name,
         has_quick_pin: Boolean(row.quick_pin_hash),
+        desk_locked: Boolean(row.desk_locked),
       });
 
       const { data: fac } = await supabase
@@ -140,7 +143,12 @@ export default function ProviderLayout({
         .single();
 
       if (!active) return;
-      if (fac) setFacility(fac);
+      if (fac) {
+        setFacility(fac);
+        setDeskLocked(Boolean(fac.shared_device && row.desk_locked));
+      } else {
+        setDeskLocked(false);
+      }
 
       setLoading(false);
     }
@@ -167,7 +175,7 @@ export default function ProviderLayout({
     };
   }, [router, supabase]);
 
-  // 3. Realtime updates for the signed-in staff profile
+  // 3. Realtime updates for the signed-in staff profile (including server-side desk_locked)
   useEffect(() => {
     if (!profile?.id) return;
 
@@ -196,7 +204,11 @@ export default function ProviderLayout({
             facility_code: row.facility_code,
             facility_name: row.facility_name,
             has_quick_pin: Boolean(row.quick_pin_hash),
+            desk_locked: Boolean(row.desk_locked),
           });
+          if (facility?.shared_device) {
+            setDeskLocked(Boolean(row.desk_locked));
+          }
         }
       )
       .subscribe();
@@ -204,7 +216,7 @@ export default function ProviderLayout({
     return () => {
       void supabase.removeChannel(channel);
     };
-  }, [profile?.id, router, supabase]);
+  }, [facility?.shared_device, profile?.id, router, supabase]);
 
   // 4. Realtime updates for the active facility metadata
   useEffect(() => {
@@ -225,6 +237,8 @@ export default function ProviderLayout({
           setFacility(updated);
           if (!updated.shared_device) {
             setDeskLocked(false);
+          } else if (profile?.desk_locked) {
+            setDeskLocked(true);
           }
         }
       )
@@ -233,7 +247,26 @@ export default function ProviderLayout({
     return () => {
       void supabase.removeChannel(channel);
     };
-  }, [facility?.id, supabase]);
+  }, [facility?.id, profile?.desk_locked, supabase]);
+
+  async function handleLockDesk() {
+    if (!profile || lockingDesk) return;
+    setPinError("");
+    setPinInput("");
+    setLockingDesk(true);
+    setDeskLocked(true);
+
+    const { error } = await supabase.rpc("lock_staff_desk");
+    setLockingDesk(false);
+
+    if (error) {
+      // Fallback if RPC isn't deployed yet
+      await supabase
+        .from("profiles")
+        .update({ desk_locked: true })
+        .eq("id", profile.id);
+    }
+  }
 
   async function handleUnlockDesk(e: React.FormEvent) {
     e.preventDefault();
@@ -245,7 +278,7 @@ export default function ProviderLayout({
     }
 
     setVerifyingPin(true);
-    const { data, error } = await supabase.rpc("verify_staff_quick_pin", {
+    const { data, error } = await supabase.rpc("unlock_staff_desk_with_pin", {
       p_pin: pinInput,
     });
     setVerifyingPin(false);
@@ -257,9 +290,17 @@ export default function ProviderLayout({
 
     setPinInput("");
     setDeskLocked(false);
+    setProfile((prev) => (prev ? { ...prev, desk_locked: false } : prev));
   }
 
   async function handleSignOut() {
+    if (profile?.id) {
+      await supabase
+        .from("profiles")
+        .update({ desk_locked: false })
+        .eq("id", profile.id)
+        .then(() => null, () => null);
+    }
     await supabase.auth.signOut();
     router.replace("/login");
     router.refresh();
@@ -468,12 +509,9 @@ export default function ProviderLayout({
             {facility?.shared_device && (
               <button
                 type="button"
-                onClick={() => {
-                  setPinError("");
-                  setPinInput("");
-                  setDeskLocked(true);
-                }}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border border-[#E2E8F0] bg-white text-[#0A1628] hover:bg-[#F8FAFC]"
+                disabled={lockingDesk}
+                onClick={() => void handleLockDesk()}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border border-[#E2E8F0] bg-white text-[#0A1628] hover:bg-[#F8FAFC] disabled:opacity-60"
               >
                 <LockSimple className="w-3.5 h-3.5 text-[#475569]" />
                 <span>Lock Desk</span>
