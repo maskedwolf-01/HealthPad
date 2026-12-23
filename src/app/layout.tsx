@@ -9,27 +9,36 @@ const manrope = Manrope({
   variable: "--font-manrope",
 });
 
+const OG_IMAGE = {
+  url: "/images/logo-blue.png", // Or swap to a 1200x630 banner in public/images/og-cover.png
+  width: 1200,
+  height: 630,
+  alt: "HealthPad — Unified patient records and clinic workspace",
+};
+
 export const metadata: Metadata = {
   metadataBase: new URL("https://healthpad-omega.vercel.app"),
   title: {
-    default: "HealthPad — Unified Records. DHIS2 Ready.",
+    default: "HealthPad — Unified Patient Records & Clinic Workspace",
     template: "%s | HealthPad",
   },
   description:
-    "Unified digital patient records and automated DHIS2-ready reporting for Nigerian PHCCs, with lifelong HP-XXXX-NG IDs, QR cards, and human-verified AI digitization.",
+    "Unified digital patient records for Nigerian PHCCs with lifelong HP-XXXX-NG IDs, QR cards, offline sync, human-verified AI digitization, and DHIS2-ready reporting.",
   openGraph: {
-    title: "HealthPad — Unified Records. DHIS2 Ready.",
+    title: "HealthPad — Unified Patient Records & Clinic Workspace",
     description:
-      "Eliminate duplicate folders and manual tally bottlenecks with human-in-the-loop AI digitization, offline sync, and NDPA-aligned access controls.",
+      "Eliminate duplicate folders and manual tally bottlenecks with QR health cards, offline sync, and NDPA-aligned access controls.",
     url: "https://healthpad-omega.vercel.app",
     siteName: "HealthPad",
     type: "website",
+    images: [OG_IMAGE],
   },
   twitter: {
     card: "summary_large_image",
-    title: "HealthPad — Unified Records. DHIS2 Ready.",
+    title: "HealthPad — Unified Patient Records & Clinic Workspace",
     description:
-      "Digital patient records and automated monthly PHCC reporting for Nigeria.",
+      "Digital patient records, offline clinic sync, and automated monthly reporting for Nigeria.",
+    images: [OG_IMAGE.url],
   },
 };
 
