@@ -33,6 +33,17 @@ const BASE_INDICATORS: Omit<IndicatorRow, "systemCount" | "manualCount">[] = [
   { code: "NHMIS_OPD_TOTAL", label: "General Outpatient (OPD) Visits", service: "OPD" },
 ];
 
+const SERVICE_UNIT_TO_BUCKET: Record<string, "ANC" | "FP" | "IMM" | "OPD"> = {
+  anc: "ANC",
+  ANC: "ANC",
+  family_planning: "FP",
+  FP: "FP",
+  immunisation: "IMM",
+  IMM: "IMM",
+  outpatient: "OPD",
+  OPD: "OPD",
+};
+
 function getCurrentMonthValue() {
   const now = new Date();
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
@@ -59,10 +70,9 @@ export default function ProviderReportsPage() {
   const [error, setError] = useState("");
 
   const loadPeriodData = useCallback(
-    async (selectedMonth: string) => {
-      setLoading(true);
+    async (selectedMonth: string, showSpinner = true) => {
+      if (showSpinner) setLoading(true);
       setError("");
-      setNotice("");
 
       const {
         data: { user },
@@ -107,10 +117,10 @@ export default function ProviderReportsPage() {
       // 1. Live encounter counts
       const { data: encounters } = await supabase
         .from("encounters")
-        .select("service_type")
+        .select("service_unit")
         .eq("facility_id", facId)
-        .gte("recorded_at", startIso)
-        .lt("recorded_at", endIso);
+        .gte("created_at", startIso)
+        .lt("created_at", endIso);
 
       const counts: Record<"ANC" | "FP" | "IMM" | "OPD", number> = {
         ANC: 0,
@@ -120,8 +130,9 @@ export default function ProviderReportsPage() {
       };
 
       for (const enc of encounters ?? []) {
-        const t = enc.service_type as keyof typeof counts;
-        if (t in counts) counts[t] += 1;
+        const unit = (enc as { service_unit?: string | null }).service_unit;
+        const bucket = unit ? SERVICE_UNIT_TO_BUCKET[unit] : undefined;
+        if (bucket) counts[bucket] += 1;
       }
 
       // 2. Digitized register status
@@ -153,13 +164,15 @@ export default function ProviderReportsPage() {
         }
       }
 
-      setRows(
-        BASE_INDICATORS.map((ind) => ({
+      setRows((prev) => {
+        const draftManual = new Map(prev.map((r) => [r.code, r.manualCount]));
+        return BASE_INDICATORS.map((ind) => ({
           ...ind,
           systemCount: counts[ind.service],
-          manualCount: manualMap.get(ind.code) ?? "",
-        }))
-      );
+          // Keep unsaved in-progress typing if the user is mid-edit; otherwise use DB tally
+          manualCount: manualMap.get(ind.code) ?? draftManual.get(ind.code) ?? "",
+        }));
+      });
 
       setLoading(false);
     },
@@ -232,7 +245,7 @@ export default function ProviderReportsPage() {
           ? `Uploaded ${synced} item(s); ${failed} still waiting on this device.`
           : `Uploaded ${synced} saved item(s).`
       );
-      await loadPeriodData(month);
+      await loadPeriodData(month, false);
     }
 
     if (failed > 0) {
@@ -270,8 +283,56 @@ export default function ProviderReportsPage() {
   }, [handleSyncQueue]);
 
   useEffect(() => {
-    void loadPeriodData(month);
+    setNotice("");
+    void loadPeriodData(month, true);
   }, [loadPeriodData, month]);
+
+  // Realtime subscription: auto-recalculate monthly counts & sheet statuses
+  useEffect(() => {
+    if (!facilityId) return;
+
+    const refresh = () => {
+      void loadPeriodData(month, false);
+    };
+
+    const channel = supabase
+      .channel(`reports-live-${facilityId}-${month}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "encounters",
+          filter: `facility_id=eq.${facilityId}`,
+        },
+        refresh
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "register_extractions",
+          filter: `facility_id=eq.${facilityId}`,
+        },
+        refresh
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "dhis2_tallies",
+          filter: `facility_id=eq.${facilityId}`,
+        },
+        refresh
+      )
+      .subscribe();
+
+    return () => {
+      void supabase.removeChannel(channel);
+    };
+  }, [facilityId, loadPeriodData, month, supabase]);
 
   function updateManual(code: string, value: string) {
     setRows((prev) =>
