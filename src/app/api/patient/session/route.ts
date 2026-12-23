@@ -12,6 +12,7 @@ type FacilityRow = {
 
 type PatientRow = {
   id: string;
+  owner_user_id: string | null;
   hp_id: string;
   full_name: string;
   date_of_birth: string | null;
@@ -39,6 +40,7 @@ export async function GET() {
     .select(
       `
         id,
+        owner_user_id,
         hp_id,
         full_name,
         date_of_birth,
@@ -69,9 +71,9 @@ export async function GET() {
   const facilityObj = Array.isArray(row.facilities)
     ? row.facilities[0]
     : row.facilities;
+  const facilityName = facilityObj?.name ?? row.facility_code ?? "Clinic";
 
-  // Fetch linked records if the table exists in your DB; fall back cleanly to []
-  let records: Array<{
+  const records: Array<{
     id: string;
     facility_name: string;
     record_type: string;
@@ -81,18 +83,60 @@ export async function GET() {
     created_at: string;
   }> = [];
 
-  const { data: recData, error: recError } = await supabase
-    .from("patient_records")
-    .select("id, facility_name, record_type, title, notes, verified, created_at")
+  // 1) Clinic-logged encounters for this patient
+  const { data: encounterRows } = await supabase
+    .from("encounters")
+    .select("id, service_unit, notes, verified_at, created_at")
     .eq("patient_id", row.id)
     .order("created_at", { ascending: false })
     .limit(50);
 
-  if (!recError && Array.isArray(recData)) {
-    records = recData;
+  for (const enc of encounterRows ?? []) {
+    const unitLabel = String(enc.service_unit || "outpatient").replace("_", " ");
+    records.push({
+      id: enc.id,
+      facility_name: facilityName,
+      record_type: unitLabel,
+      title: `${unitLabel.toUpperCase()} Visit`,
+      notes: enc.notes ?? null,
+      verified: Boolean(enc.verified_at),
+      created_at: enc.created_at,
+    });
   }
 
-  // Fetch access logs if the table exists; fall back cleanly to []
+  // 2) Verified register extractions linked to this patient
+  const { data: extractionRows } = await supabase
+    .from("register_extractions")
+    .select("id, register_type, source_file_name, extracted_rows, status, created_at")
+    .eq("patient_id", row.id)
+    .eq("status", "verified")
+    .order("created_at", { ascending: false })
+    .limit(25);
+
+  for (const ext of extractionRows ?? []) {
+    const rows = Array.isArray(ext.extracted_rows) ? ext.extracted_rows : [];
+    const summaries = rows
+      .map((r) => (r && typeof r === "object" && "summary" in r ? String(r.summary || "") : ""))
+      .filter(Boolean)
+      .slice(0, 3)
+      .join(" · ");
+
+    records.push({
+      id: ext.id,
+      facility_name: facilityName,
+      record_type: `${ext.register_type} sheet`,
+      title: ext.source_file_name || "Digitized Record",
+      notes: summaries || null,
+      verified: true,
+      created_at: ext.created_at,
+    });
+  }
+
+  records.sort(
+    (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+  );
+
+  // Access logs reference profiles(id), so query only when owner_user_id is present
   let logs: Array<{
     id: string;
     facility_name: string;
@@ -100,15 +144,17 @@ export async function GET() {
     scanned_at: string;
   }> = [];
 
-  const { data: logData, error: logError } = await supabase
-    .from("access_logs")
-    .select("id, facility_name, access_level, scanned_at")
-    .eq("patient_id", row.id)
-    .order("scanned_at", { ascending: false })
-    .limit(50);
+  if (row.owner_user_id) {
+    const { data: logData, error: logError } = await supabase
+      .from("access_logs")
+      .select("id, facility_name, access_level, scanned_at")
+      .eq("patient_id", row.owner_user_id)
+      .order("scanned_at", { ascending: false })
+      .limit(50);
 
-  if (!logError && Array.isArray(logData)) {
-    logs = logData;
+    if (!logError && Array.isArray(logData)) {
+      logs = logData;
+    }
   }
 
   return NextResponse.json({
