@@ -61,6 +61,33 @@ type SessionPayload = {
   logs: AccessLogItem[];
 };
 
+function buildOfflinePatientReply(question: string, data: SessionPayload): string {
+  const q = question.toLowerCase();
+  const { patient, records } = data;
+  const allergiesText =
+    patient.allergies && patient.allergies.length > 0
+      ? patient.allergies.join(", ")
+      : "None listed on your card";
+
+  if (q.includes("avoid") || q.includes("allerg") || q.includes("drug")) {
+    return `Offline card check: Listed allergies are ${allergiesText}. Always confirm medications with a licensed clinician or pharmacist before taking them.`;
+  }
+
+  if (q.includes("last visit") || q.includes("record") || q.includes("visit")) {
+    const latest = records[0];
+    if (!latest) {
+      return "Offline card check: No clinic visits are saved on your card yet.";
+    }
+    return `Offline card check: Latest entry is ${latest.title} (${latest.record_type.replace("_", " ")}) at ${latest.facility_name} on ${new Date(latest.created_at).toLocaleDateString()}. ${latest.notes || ""}`.trim();
+  }
+
+  const emergency = patient.next_of_kin_phone
+    ? `${patient.next_of_kin_name || "Emergency contact"} (${patient.next_of_kin_phone})`
+    : "Not listed";
+
+  return `Offline card summary for ${patient.full_name} (${patient.hp_id}): Blood group ${patient.blood_group || "—"}, genotype ${patient.genotype || "—"}, allergies: ${allergiesText}, emergency contact: ${emergency}.`;
+}
+
 export default function PatientDashboardPage() {
   const [tab, setTab] = useState<"passport" | "timeline" | "ai" | "audit">("passport");
   const [loading, setLoading] = useState(true);
@@ -109,6 +136,17 @@ export default function PatientDashboardPage() {
     void loadSession();
   }, [loadSession]);
 
+  // Refresh cached session quietly when connectivity returns
+  useEffect(() => {
+    const onOnline = () => {
+      void loadSession().then(() => {
+        showToast("Back online · Card synced");
+      });
+    };
+    window.addEventListener("online", onOnline);
+    return () => window.removeEventListener("online", onOnline);
+  }, [loadSession, showToast]);
+
   async function handlePatientLogin(e: React.FormEvent) {
     e.preventDefault();
     setAuthError("");
@@ -151,32 +189,47 @@ export default function PatientDashboardPage() {
 
     setMessages((prev) => [...prev, { role: "user", text: q }]);
     setChatInput("");
+
+    if (typeof navigator !== "undefined" && !navigator.onLine) {
+      setMessages((prev) => [
+        ...prev,
+        { role: "ai", text: buildOfflinePatientReply(q, sessionData) },
+      ]);
+      return;
+    }
+
     setAiThinking(true);
 
     try {
+      const summary = {
+        hp_id: sessionData.patient.hp_id,
+        blood_group: sessionData.patient.blood_group,
+        genotype: sessionData.patient.genotype,
+        allergies: sessionData.patient.allergies,
+      };
       const res = await fetch("/api/ai/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           question: q,
-          patientSummary: {
-            hp_id: sessionData.patient.hp_id,
-            blood_group: sessionData.patient.blood_group,
-            genotype: sessionData.patient.genotype,
-            allergies: sessionData.patient.allergies,
-          },
+          vitals: summary,
+          patientSummary: summary,
           records: sessionData.records.slice(0, 10),
         }),
       });
       const data = await res.json().catch(() => ({}));
-      setMessages((prev) => [
-        ...prev,
-        { role: "ai", text: data.reply || "Sorry, I couldn't get a reply." },
-      ]);
+      if (!res.ok || !data.reply) {
+        setMessages((prev) => [
+          ...prev,
+          { role: "ai", text: buildOfflinePatientReply(q, sessionData) },
+        ]);
+        return;
+      }
+      setMessages((prev) => [...prev, { role: "ai", text: data.reply }]);
     } catch {
       setMessages((prev) => [
         ...prev,
-        { role: "ai", text: "Network issue. Please try again." },
+        { role: "ai", text: buildOfflinePatientReply(q, sessionData) },
       ]);
     } finally {
       setAiThinking(false);
