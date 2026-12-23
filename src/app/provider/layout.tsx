@@ -89,6 +89,7 @@ export default function ProviderLayout({
   const [pinError, setPinError] = useState("");
   const [verifyingPin, setVerifyingPin] = useState(false);
 
+  // 1. Initial auth, profile, and facility load
   useEffect(() => {
     let active = true;
 
@@ -147,6 +148,90 @@ export default function ProviderLayout({
     };
   }, [router, supabase]);
 
+  // 2. Keep auth state synced across tabs (e.g. sign-out in another tab)
+  useEffect(() => {
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((event) => {
+      if (event === "SIGNED_OUT") {
+        router.replace("/login");
+        router.refresh();
+      }
+    });
+
+    return () => {
+      subscription.unsubscribe();
+    };
+  }, [router, supabase]);
+
+  // 3. Realtime updates for the signed-in staff profile
+  useEffect(() => {
+    if (!profile?.id) return;
+
+    const channel = supabase
+      .channel(`staff-profile-${profile.id}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "UPDATE",
+          schema: "public",
+          table: "profiles",
+          filter: `id=eq.${profile.id}`,
+        },
+        (payload) => {
+          const row = payload.new as ProfileRow;
+          if (!row.facility_id) {
+            router.replace("/onboarding");
+            return;
+          }
+          setProfile({
+            id: row.id,
+            full_name: row.full_name,
+            email: row.email,
+            role: row.role,
+            facility_id: row.facility_id,
+            facility_code: row.facility_code,
+            facility_name: row.facility_name,
+            has_quick_pin: Boolean(row.quick_pin_hash),
+          });
+        }
+      )
+      .subscribe();
+
+    return () => {
+      void supabase.removeChannel(channel);
+    };
+  }, [profile?.id, router, supabase]);
+
+  // 4. Realtime updates for the active facility metadata
+  useEffect(() => {
+    if (!facility?.id) return;
+
+    const channel = supabase
+      .channel(`facility-meta-${facility.id}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "UPDATE",
+          schema: "public",
+          table: "facilities",
+          filter: `id=eq.${facility.id}`,
+        },
+        (payload) => {
+          const updated = payload.new as FacilityMeta;
+          setFacility(updated);
+          if (!updated.shared_device) {
+            setDeskLocked(false);
+          }
+        }
+      )
+      .subscribe();
+
+    return () => {
+      void supabase.removeChannel(channel);
+    };
+  }, [facility?.id, supabase]);
+
   async function handleUnlockDesk(e: React.FormEvent) {
     e.preventDefault();
     setPinError("");
@@ -174,6 +259,7 @@ export default function ProviderLayout({
   async function handleSignOut() {
     await supabase.auth.signOut();
     router.replace("/login");
+    router.refresh();
   }
 
   if (loading) {
