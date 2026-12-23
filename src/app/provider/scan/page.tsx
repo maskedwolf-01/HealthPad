@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -40,6 +40,7 @@ export default function ProviderScanPage() {
   const supabase = useMemo(() => createClient(), []);
 
   const [query, setQuery] = useState("");
+  const [facilityId, setFacilityId] = useState<string | null>(null);
   const [searching, setSearching] = useState(false);
   const [searched, setSearched] = useState(false);
   const [error, setError] = useState("");
@@ -50,45 +51,100 @@ export default function ProviderScanPage() {
   const scannerRef = useRef<Html5Qrcode | null>(null);
   const handlingScanRef = useRef(false);
 
-  async function runLookup(rawQuery: string, autoOpenSingle = false) {
-    setError("");
-    const cleaned = rawQuery.trim();
+  const runLookup = useCallback(
+    async (rawQuery: string, autoOpenSingle = false) => {
+      setError("");
+      const cleaned = rawQuery.trim();
 
-    if (!cleaned) {
-      setError("Type a HealthPad ID, phone number, or patient name.");
-      return;
+      if (!cleaned) {
+        setError("Type a HealthPad ID, phone number, or patient name.");
+        return;
+      }
+
+      setSearching(true);
+      setSearched(true);
+
+      const { data, error: dbError } = await supabase
+        .from("patients")
+        .select("id, hp_id, full_name, phone_normalized, sex, date_of_birth")
+        .or(
+          `id.eq.${/^[0-9a-f-]{36}$/i.test(cleaned) ? cleaned : "00000000-0000-0000-0000-000000000000"},hp_id.ilike.%${cleaned}%,phone_normalized.ilike.%${cleaned}%,full_name.ilike.%${cleaned}%`
+        )
+        .limit(10);
+
+      setSearching(false);
+
+      if (dbError) {
+        setError(
+          dbError.message.includes("does not exist")
+            ? "Patient records are not set up yet. You can still add a new patient."
+            : dbError.message
+        );
+        setMatches([]);
+        return;
+      }
+
+      const rows = (data as PatientMatch[]) ?? [];
+      setMatches(rows);
+
+      if (autoOpenSingle && rows.length === 1) {
+        router.push(`/provider/patients/${rows[0].id}`);
+      }
+    },
+    [router, supabase]
+  );
+
+  // Load facility_id once for scoped Realtime subscriptions
+  useEffect(() => {
+    let active = true;
+
+    async function loadFacility() {
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      if (!user || !active) return;
+
+      const { data: profile } = await supabase
+        .from("profiles")
+        .select("facility_id")
+        .eq("id", user.id)
+        .maybeSingle();
+
+      const facId =
+        (profile as { facility_id?: string | null } | null)?.facility_id ?? null;
+      if (active) setFacilityId(facId);
     }
 
-    setSearching(true);
-    setSearched(true);
+    void loadFacility();
+    return () => {
+      active = false;
+    };
+  }, [supabase]);
 
-    const { data, error: dbError } = await supabase
-      .from("patients")
-      .select("id, hp_id, full_name, phone_normalized, sex, date_of_birth")
-      .or(
-        `id.eq.${/^[0-9a-f-]{36}$/i.test(cleaned) ? cleaned : "00000000-0000-0000-0000-000000000000"},hp_id.ilike.%${cleaned}%,phone_normalized.ilike.%${cleaned}%,full_name.ilike.%${cleaned}%`
+  // Realtime sync: refresh active lookup results when patients change in the clinic
+  useEffect(() => {
+    if (!facilityId || !searched || !query.trim()) return;
+
+    const channel = supabase
+      .channel(`scan-patients-${facilityId}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "patients",
+          filter: `facility_id=eq.${facilityId}`,
+        },
+        () => {
+          void runLookup(query, false);
+        }
       )
-      .limit(10);
+      .subscribe();
 
-    setSearching(false);
-
-    if (dbError) {
-      setError(
-        dbError.message.includes("does not exist")
-          ? "Patient records are not set up yet. You can still add a new patient."
-          : dbError.message
-      );
-      setMatches([]);
-      return;
-    }
-
-    const rows = (data as PatientMatch[]) ?? [];
-    setMatches(rows);
-
-    if (autoOpenSingle && rows.length === 1) {
-      router.push(`/provider/patients/${rows[0].id}`);
-    }
-  }
+    return () => {
+      void supabase.removeChannel(channel);
+    };
+  }, [facilityId, query, runLookup, searched, supabase]);
 
   async function handleLookup(e: React.FormEvent) {
     e.preventDefault();
