@@ -5,26 +5,39 @@ import { Plus, CheckCircle, WarningCircle, CloudSlash } from "@phosphor-icons/re
 import { createClient } from "@/lib/supabase/client";
 import { enqueueMutation } from "@/lib/offline/queue";
 
-export type ServiceType = "ANC" | "FP" | "IMM" | "OPD";
+export type ServiceUnit =
+  | "anc"
+  | "family_planning"
+  | "immunisation"
+  | "outpatient";
 
 export type EncounterRecord = {
   id: string;
-  service_type: ServiceType;
+  service_unit: ServiceUnit;
   notes: string | null;
-  structured_data?: Record<string, unknown> | null;
-  recorded_at: string;
+  vitals_json?: Record<string, unknown> | null;
+  sync_status?: "queued" | "synced";
+  created_at: string;
   queued_offline?: boolean;
 };
 
 type Props = {
   patientId: string;
   facilityId: string | null;
-  defaultService?: ServiceType;
+  facilityCode?: string | null;
+  defaultService?: ServiceUnit;
   onCreated: (encounter: EncounterRecord) => void;
 };
 
+const SERVICE_OPTIONS: Array<{ value: ServiceUnit; label: string }> = [
+  { value: "anc", label: "ANC" },
+  { value: "family_planning", label: "FP" },
+  { value: "immunisation", label: "IMM" },
+  { value: "outpatient", label: "OPD" },
+];
+
 const SERVICE_FIELDS: Record<
-  ServiceType,
+  ServiceUnit,
   {
     primaryLabel: string;
     primaryPlaceholder: string;
@@ -33,28 +46,28 @@ const SERVICE_FIELDS: Record<
     notesPlaceholder: string;
   }
 > = {
-  ANC: {
+  anc: {
     primaryLabel: "Weeks Pregnant / Visit #",
     primaryPlaceholder: "e.g. 24 weeks · ANC 2",
     secondaryLabel: "BP / Check Note",
     secondaryPlaceholder: "e.g. 118/74 mmHg · Normal",
     notesPlaceholder: "Heartbeat, iron/folate given, next visit...",
   },
-  FP: {
+  family_planning: {
     primaryLabel: "Method Given",
     primaryPlaceholder: "e.g. DMPA-SC / Implant",
     secondaryLabel: "Talked Through & Reactions",
     secondaryPlaceholder: "e.g. Explained options, no complaints",
     notesPlaceholder: "Next return date, packs given...",
   },
-  IMM: {
+  immunisation: {
     primaryLabel: "Vaccine / Dose",
     primaryPlaceholder: "e.g. Penta 3 / Measles 1",
     secondaryLabel: "Spot / Batch",
     secondaryPlaceholder: "e.g. Left thigh · Batch B-409",
     notesPlaceholder: "Reaction check, next vaccine date...",
   },
-  OPD: {
+  outpatient: {
     primaryLabel: "Main Complaint",
     primaryPlaceholder: "e.g. Fever, 2 days",
     secondaryLabel: "Vitals / Sent Elsewhere",
@@ -77,13 +90,14 @@ function isNetworkFailure(message?: string): boolean {
 export default function EncounterLogger({
   patientId,
   facilityId,
-  defaultService = "OPD",
+  facilityCode,
+  defaultService = "outpatient",
   onCreated,
 }: Props) {
   const supabase = useMemo(() => createClient(), []);
 
   const [open, setOpen] = useState(false);
-  const [serviceType, setServiceType] = useState<ServiceType>(defaultService);
+  const [serviceUnit, setServiceUnit] = useState<ServiceUnit>(defaultService);
   const [primaryValue, setPrimaryValue] = useState("");
   const [secondaryValue, setSecondaryValue] = useState("");
   const [notes, setNotes] = useState("");
@@ -94,7 +108,7 @@ export default function EncounterLogger({
   const [auditWarning, setAuditWarning] = useState("");
   const [savedStatus, setSavedStatus] = useState<"none" | "synced" | "queued">("none");
 
-  const meta = SERVICE_FIELDS[serviceType];
+  const meta = SERVICE_FIELDS[serviceUnit];
 
   function resetForm() {
     setPrimaryValue("");
@@ -102,6 +116,16 @@ export default function EncounterLogger({
     setNotes("");
     setFollowUpDate("");
     setOpen(false);
+  }
+
+  async function resolveFacilityCode(userId: string): Promise<string | null> {
+    if (facilityCode) return facilityCode;
+    const { data: profile } = await supabase
+      .from("profiles")
+      .select("facility_code")
+      .eq("id", userId)
+      .maybeSingle();
+    return (profile as { facility_code?: string | null } | null)?.facility_code ?? null;
   }
 
   async function handleSubmit(e: React.FormEvent) {
@@ -117,7 +141,7 @@ export default function EncounterLogger({
 
     setSaving(true);
 
-    const structuredData = {
+    const vitalsJson = {
       primary: primaryValue.trim() || null,
       secondary: secondaryValue.trim() || null,
       follow_up_date: followUpDate || null,
@@ -126,28 +150,36 @@ export default function EncounterLogger({
     const summaryNotes =
       notes.trim() ||
       [primaryValue.trim(), secondaryValue.trim()].filter(Boolean).join(" · ") ||
-      `${serviceType} visit saved.`;
+      `${serviceUnit.toUpperCase()} visit saved.`;
 
     const isOffline = typeof navigator !== "undefined" && !navigator.onLine;
+    const clientMutationId =
+      typeof crypto !== "undefined" && "randomUUID" in crypto
+        ? crypto.randomUUID()
+        : `mut_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
 
     if (isOffline) {
-      const recordedAt = new Date().toISOString();
+      const createdAt = new Date().toISOString();
       const queuedPayload = {
         facility_id: facilityId,
+        facility_code: facilityCode ?? "DEFAULT",
         patient_id: patientId,
-        service_type: serviceType,
+        service_unit: serviceUnit,
         notes: summaryNotes,
-        structured_data: structuredData,
-        recorded_at: recordedAt,
+        vitals_json: vitalsJson,
+        sync_status: "queued",
+        client_mutation_id: clientMutationId,
+        created_at: createdAt,
       };
       const queued = enqueueMutation("encounters", queuedPayload);
 
       onCreated({
         id: queued.id,
-        service_type: serviceType,
+        service_unit: serviceUnit,
         notes: summaryNotes,
-        structured_data: structuredData,
-        recorded_at: recordedAt,
+        vitals_json: vitalsJson,
+        sync_status: "queued",
+        created_at: createdAt,
         queued_offline: true,
       });
 
@@ -167,34 +199,47 @@ export default function EncounterLogger({
       return;
     }
 
+    const resolvedCode = await resolveFacilityCode(user.id);
+    if (!resolvedCode) {
+      setError("Clinic code is missing on your profile. Contact your clinic head.");
+      setSaving(false);
+      return;
+    }
+
     const insertPayload = {
       facility_id: facilityId,
+      facility_code: resolvedCode,
       patient_id: patientId,
-      service_type: serviceType,
+      service_unit: serviceUnit,
       notes: summaryNotes,
-      structured_data: structuredData,
-      recorded_by: user.id,
+      vitals_json: vitalsJson,
+      verified_by: user.id,
+      verified_at: new Date().toISOString(),
+      sync_status: "synced",
+      client_mutation_id: clientMutationId,
     };
 
     const { data, error: insertError } = await supabase
       .from("encounters")
       .insert(insertPayload)
-      .select("id, service_type, notes, structured_data, recorded_at")
+      .select("id, service_unit, notes, vitals_json, sync_status, created_at")
       .single();
 
     if (insertError || !data) {
       if (isNetworkFailure(insertError?.message)) {
-        const recordedAt = new Date().toISOString();
+        const createdAt = new Date().toISOString();
         const queued = enqueueMutation("encounters", {
           ...insertPayload,
-          recorded_at: recordedAt,
+          sync_status: "queued",
+          created_at: createdAt,
         });
         onCreated({
           id: queued.id,
-          service_type: serviceType,
+          service_unit: serviceUnit,
           notes: summaryNotes,
-          structured_data: structuredData,
-          recorded_at: recordedAt,
+          vitals_json: vitalsJson,
+          sync_status: "queued",
+          created_at: createdAt,
           queued_offline: true,
         });
         setSaving(false);
@@ -214,7 +259,7 @@ export default function EncounterLogger({
       action: "encounter.created",
       entity_type: "encounter",
       entity_id: data.id,
-      metadata: { patient_id: patientId, service_type: serviceType },
+      metadata: { patient_id: patientId, service_unit: serviceUnit },
     });
 
     if (auditError) {
@@ -227,6 +272,9 @@ export default function EncounterLogger({
     setSavedStatus("synced");
     resetForm();
   }
+
+  const activeBadge =
+    SERVICE_OPTIONS.find((opt) => opt.value === serviceUnit)?.label ?? "OPD";
 
   return (
     <div className="space-y-3">
@@ -280,18 +328,18 @@ export default function EncounterLogger({
             </span>
 
             <div className="flex flex-wrap gap-1.5">
-              {(["ANC", "FP", "IMM", "OPD"] as ServiceType[]).map((type) => (
+              {SERVICE_OPTIONS.map((opt) => (
                 <button
-                  key={type}
+                  key={opt.value}
                   type="button"
-                  onClick={() => setServiceType(type)}
+                  onClick={() => setServiceUnit(opt.value)}
                   className={`px-2.5 py-1 rounded-md text-[11px] font-semibold border ${
-                    serviceType === type
+                    serviceUnit === opt.value
                       ? "bg-[#0A1628] text-white border-[#0A1628]"
                       : "bg-[#F8FAFC] text-[#475569] border-[#E2E8F0]"
                   }`}
                 >
-                  {type}
+                  {opt.label}
                 </button>
               ))}
             </div>
@@ -372,7 +420,7 @@ export default function EncounterLogger({
               disabled={saving}
               className="px-4 py-2 rounded-lg bg-[#0A1628] text-white text-xs font-semibold hover:bg-[#1E293B] disabled:opacity-60"
             >
-              {saving ? "Saving..." : `Save ${serviceType} Visit`}
+              {saving ? "Saving..." : `Save ${activeBadge} Visit`}
             </button>
           </div>
         </form>
