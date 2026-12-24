@@ -35,30 +35,78 @@ const SERVICE_META: Record<
   ServiceUnit,
   { label: string; badgeClass: string }
 > = {
+  outpatient: {
+    label: "OPD",
+    badgeClass: "bg-[#EFF6FF] text-[#006EFF] border-blue-200",
+  },
   anc: {
     label: "ANC",
     badgeClass: "bg-pink-50 text-pink-700 border-pink-200",
   },
-  family_planning: {
-    label: "FP",
-    badgeClass: "bg-purple-50 text-purple-700 border-purple-200",
+  delivery_pnc: {
+    label: "DEL / PNC",
+    badgeClass: "bg-sky-50 text-sky-700 border-sky-200",
   },
   immunisation: {
     label: "IMM",
     badgeClass: "bg-emerald-50 text-emerald-700 border-emerald-200",
   },
-  outpatient: {
-    label: "OPD",
-    badgeClass: "bg-[#EFF6FF] text-[#006EFF] border-blue-200",
+  child_health: {
+    label: "IMCI",
+    badgeClass: "bg-teal-50 text-teal-700 border-teal-200",
+  },
+  family_planning: {
+    label: "FP",
+    badgeClass: "bg-purple-50 text-purple-700 border-purple-200",
+  },
+  malaria: {
+    label: "Malaria",
+    badgeClass: "bg-amber-50 text-amber-800 border-amber-200",
+  },
+  hiv_tb: {
+    label: "HIV / TB",
+    badgeClass: "bg-rose-50 text-rose-700 border-rose-200",
+  },
+  ncd_hepatitis: {
+    label: "NCD",
+    badgeClass: "bg-indigo-50 text-indigo-700 border-indigo-200",
+  },
+  sti: {
+    label: "STI",
+    badgeClass: "bg-pink-50 text-pink-700 border-pink-200",
+  },
+  ntd_special: {
+    label: "NTD",
+    badgeClass: "bg-orange-50 text-orange-700 border-orange-200",
+  },
+  laboratory: {
+    label: "Lab",
+    badgeClass: "bg-cyan-50 text-cyan-700 border-cyan-200",
+  },
+  pharmacy: {
+    label: "Pharmacy",
+    badgeClass: "bg-lime-50 text-lime-800 border-lime-200",
+  },
+  referrals: {
+    label: "Referral",
+    badgeClass: "bg-violet-50 text-violet-700 border-violet-200",
+  },
+  mortality: {
+    label: "Mortality",
+    badgeClass: "bg-red-50 text-red-700 border-red-200",
   },
 };
 
 const FILTER_TABS: Array<{ key: "ALL" | ServiceUnit; label: string }> = [
   { key: "ALL", label: "All" },
-  { key: "anc", label: "ANC" },
-  { key: "family_planning", label: "FP" },
-  { key: "immunisation", label: "IMM" },
   { key: "outpatient", label: "OPD" },
+  { key: "anc", label: "ANC" },
+  { key: "delivery_pnc", label: "DEL/PNC" },
+  { key: "immunisation", label: "IMM" },
+  { key: "child_health", label: "IMCI" },
+  { key: "family_planning", label: "FP" },
+  { key: "malaria", label: "Malaria" },
+  { key: "hiv_tb", label: "HIV/TB" },
 ];
 
 export default function PatientChartPage() {
@@ -100,7 +148,9 @@ export default function PatientChartPage() {
 
       const { data: visits } = await supabase
         .from("encounters")
-        .select("id, service_unit, notes, vitals_json, sync_status, created_at")
+        .select(
+          "id, service_unit, notes, vitals_json, nhmis_data, sync_status, created_at"
+        )
         .eq("patient_id", patientId)
         .order("created_at", { ascending: false });
 
@@ -312,6 +362,8 @@ export default function PatientChartPage() {
         patientId={patient.id}
         facilityId={patient.facility_id}
         facilityCode={patient.facility_code}
+        patientSex={patient.sex}
+        patientDob={patient.date_of_birth}
         knownAllergies={patient.allergies ?? []}
         onCreated={(enc) =>
           setEncounters((prev) => {
@@ -361,6 +413,7 @@ export default function PatientChartPage() {
                 typeof data.follow_up_date === "string"
                   ? data.follow_up_date
                   : null;
+              const nhmis = enc.nhmis_data;
               const isQueued = enc.queued_offline || enc.sync_status === "queued";
 
               return (
@@ -375,6 +428,19 @@ export default function PatientChartPage() {
                       >
                         {meta.label}
                       </span>
+                      {nhmis?.visit_type && (
+                        <span className="px-2 py-0.5 rounded bg-[#EFF6FF] text-[#006EFF] text-[10px] font-semibold uppercase">
+                          {nhmis.visit_type}
+                        </span>
+                      )}
+                      {nhmis?.indicators?.map((code) => (
+                        <span
+                          key={code}
+                          className="px-2 py-0.5 rounded bg-slate-100 text-slate-700 text-[10px] font-mono"
+                        >
+                          {code}
+                        </span>
+                      ))}
                       {isQueued && (
                         <span className="px-2 py-0.5 rounded bg-amber-50 border border-amber-200 text-[10px] font-semibold text-amber-800">
                           Waiting to sync
