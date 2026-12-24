@@ -10,6 +10,8 @@ import {
   WifiHigh,
   WifiSlash,
   FloppyDisk,
+  FileText,
+  ShieldWarning,
 } from "@phosphor-icons/react";
 import { createClient } from "@/lib/supabase/client";
 import {
@@ -17,32 +19,44 @@ import {
   enqueueMutation,
   removeQueuedMutation,
 } from "@/lib/offline/queue";
+import {
+  NHMIS_INDICATORS,
+  NHMIS_SECTIONS,
+  NHMIS_SUBMISSION_DAY_DEADLINE,
+  type NhmisSectionNumber,
+} from "@/lib/nhmis/catalog";
+import {
+  buildDataValueSetDedupeKey,
+  isFutureDhis2Period,
+  isValidDhis2Period,
+} from "@/lib/nhmis/disaggregation";
+import type { NhmisEncounterPayload } from "@/lib/nhmis/types";
 
 type IndicatorRow = {
   code: string;
+  dhis2DataElement: string;
+  section: NhmisSectionNumber;
   label: string;
-  service: "ANC" | "FP" | "IMM" | "OPD";
+  service: string;
   systemCount: number;
   manualCount: string;
+  categoryOptionCombo: string;
+  attributeOptionCombo: string;
 };
 
-const BASE_INDICATORS: Omit<IndicatorRow, "systemCount" | "manualCount">[] = [
-  { code: "NHMIS_ANC_TOTAL", label: "Antenatal Care (ANC) Visits", service: "ANC" },
-  { code: "NHMIS_FP_TOTAL", label: "Family Planning (FP) Visits", service: "FP" },
-  { code: "NHMIS_IMM_TOTAL", label: "Routine Immunisation Doses", service: "IMM" },
-  { code: "NHMIS_OPD_TOTAL", label: "General Outpatient (OPD) Visits", service: "OPD" },
-];
+type BaseIndicator = Omit<IndicatorRow, "systemCount" | "manualCount">;
 
-const SERVICE_UNIT_TO_BUCKET: Record<string, "ANC" | "FP" | "IMM" | "OPD"> = {
-  anc: "ANC",
-  ANC: "ANC",
-  family_planning: "FP",
-  FP: "FP",
-  immunisation: "IMM",
-  IMM: "IMM",
-  outpatient: "OPD",
-  OPD: "OPD",
-};
+const CORE_SUMMARY_INDICATORS: BaseIndicator[] = Object.values(NHMIS_INDICATORS).map(
+  (ind) => ({
+    code: ind.key,
+    dhis2DataElement: ind.dhis2DataElement,
+    section: ind.section,
+    label: ind.label,
+    service: NHMIS_SECTIONS[ind.section].shortTitle,
+    categoryOptionCombo: ind.defaultCategoryOptionCombo,
+    attributeOptionCombo: ind.defaultAttributeOptionCombo,
+  })
+);
 
 function getCurrentMonthValue() {
   const now = new Date();
@@ -55,11 +69,14 @@ export default function ProviderReportsPage() {
   const [month, setMonth] = useState(getCurrentMonthValue());
   const [facilityId, setFacilityId] = useState<string | null>(null);
   const [facilityCode, setFacilityCode] = useState<string>("PHCC-NG");
+  const [dhis2OrgUnitUid, setDhis2OrgUnitUid] = useState<string | null>(null);
+
   const [rows, setRows] = useState<IndicatorRow[]>(
-    BASE_INDICATORS.map((i) => ({ ...i, systemCount: 0, manualCount: "" }))
+    CORE_SUMMARY_INDICATORS.map((i) => ({ ...i, systemCount: 0, manualCount: "" }))
   );
   const [verifiedSheets, setVerifiedSheets] = useState(0);
   const [pendingSheets, setPendingSheets] = useState(0);
+  const [activeSectionFilter, setActiveSectionFilter] = useState<"all" | "core">("core");
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -68,6 +85,11 @@ export default function ProviderReportsPage() {
   const [queueCount, setQueueCount] = useState(0);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
+
+  const effectiveOrgUnit = dhis2OrgUnitUid?.trim() || facilityCode;
+  const period = month.replace("-", "");
+  const isFuturePeriod = isFutureDhis2Period(period);
+  const isPeriodValid = isValidDhis2Period(period);
 
   const loadPeriodData = useCallback(
     async (selectedMonth: string, showSpinner = true) => {
@@ -86,7 +108,7 @@ export default function ProviderReportsPage() {
 
       const { data: profile } = await supabase
         .from("profiles")
-        .select("facility_id, facilities(facility_code)")
+        .select("facility_id, facilities(facility_code, dhis2_org_unit_uid)")
         .eq("id", user.id)
         .maybeSingle();
 
@@ -95,11 +117,15 @@ export default function ProviderReportsPage() {
       setFacilityId(facId);
 
       const facMeta = (
-        profile as { facilities?: { facility_code?: string } | null } | null
+        profile as {
+          facilities?: {
+            facility_code?: string;
+            dhis2_org_unit_uid?: string | null;
+          } | null;
+        } | null
       )?.facilities;
-      if (facMeta?.facility_code) {
-        setFacilityCode(facMeta.facility_code);
-      }
+      if (facMeta?.facility_code) setFacilityCode(facMeta.facility_code);
+      setDhis2OrgUnitUid(facMeta?.dhis2_org_unit_uid ?? null);
 
       if (!facId) {
         setError("Your account is not linked to a clinic yet.");
@@ -113,29 +139,59 @@ export default function ProviderReportsPage() {
       const startIso = new Date(Date.UTC(year, mon - 1, 1)).toISOString();
       const endIso = new Date(Date.UTC(year, mon, 1)).toISOString();
       const periodDate = `${selectedMonth}-01`;
+      const yyyymm = selectedMonth.replace("-", "");
 
-      // 1. Live encounter counts
+      // 1. Live encounter counts (supports both legacy service_unit and new nhmis_data)
       const { data: encounters } = await supabase
         .from("encounters")
-        .select("service_unit")
+        .select("service_unit, nhmis_data")
         .eq("facility_id", facId)
         .gte("created_at", startIso)
         .lt("created_at", endIso);
 
-      const counts: Record<"ANC" | "FP" | "IMM" | "OPD", number> = {
-        ANC: 0,
-        FP: 0,
-        IMM: 0,
-        OPD: 0,
-      };
-
-      for (const enc of encounters ?? []) {
-        const unit = (enc as { service_unit?: string | null }).service_unit;
-        const bucket = unit ? SERVICE_UNIT_TO_BUCKET[unit] : undefined;
-        if (bucket) counts[bucket] += 1;
+      const counts: Record<string, number> = {};
+      for (const ind of CORE_SUMMARY_INDICATORS) {
+        counts[ind.code] = 0;
       }
 
-      // 2. Digitized register status
+      for (const enc of encounters ?? []) {
+        const nhmis = (enc as { nhmis_data?: NhmisEncounterPayload | null })
+          .nhmis_data;
+        const legacyUnit = (enc as { service_unit?: string | null }).service_unit;
+
+        if (nhmis?.indicators && nhmis.indicators.length > 0) {
+          for (const key of nhmis.indicators) {
+            if (counts[key] !== undefined) counts[key] += 1;
+          }
+        } else if (legacyUnit === "outpatient") {
+          counts.OPD_NEW = (counts.OPD_NEW ?? 0) + 1;
+        } else if (legacyUnit === "anc") {
+          counts.ANC_1 = (counts.ANC_1 ?? 0) + 1;
+        } else if (legacyUnit === "immunisation") {
+          counts.IMM_PENTA_3 = (counts.IMM_PENTA_3 ?? 0) + 1;
+        }
+      }
+
+      // 2. Facility-level monthly NHMIS logs (Sections 2, 18, 19)
+      const { data: monthlyLogs } = await supabase
+        .from("nhmis_facility_monthly_logs")
+        .select("indicator_key, value_numeric, value_bool")
+        .eq("facility_id", facId)
+        .eq("period", yyyymm);
+
+      for (const log of monthlyLogs ?? []) {
+        const row = log as {
+          indicator_key: string;
+          value_numeric: number;
+          value_bool: boolean | null;
+        };
+        if (counts[row.indicator_key] !== undefined) {
+          counts[row.indicator_key] +=
+            row.value_bool !== null ? (row.value_bool ? 1 : 0) : row.value_numeric;
+        }
+      }
+
+      // 3. Digitized register status
       const { data: extractions } = await supabase
         .from("register_extractions")
         .select("status")
@@ -150,7 +206,7 @@ export default function ProviderReportsPage() {
         (extractions ?? []).filter((x) => x.status === "pending_review").length
       );
 
-      // 3. Previously saved paper tallies (if any)
+      // 4. Previously saved paper tallies
       const { data: savedTallies } = await supabase
         .from("dhis2_tallies")
         .select("indicator_code, manual_count")
@@ -166,10 +222,9 @@ export default function ProviderReportsPage() {
 
       setRows((prev) => {
         const draftManual = new Map(prev.map((r) => [r.code, r.manualCount]));
-        return BASE_INDICATORS.map((ind) => ({
+        return CORE_SUMMARY_INDICATORS.map((ind) => ({
           ...ind,
-          systemCount: counts[ind.service],
-          // Keep unsaved in-progress typing if the user is mid-edit; otherwise use DB tally
+          systemCount: counts[ind.code] ?? 0,
           manualCount: manualMap.get(ind.code) ?? draftManual.get(ind.code) ?? "",
         }));
       });
@@ -235,8 +290,7 @@ export default function ProviderReportsPage() {
       }
     }
 
-    const remaining = readOfflineQueue().length;
-    setQueueCount(remaining);
+    setQueueCount(readOfflineQueue().length);
     setSyncing(false);
 
     if (synced > 0) {
@@ -263,18 +317,14 @@ export default function ProviderReportsPage() {
 
     const handleOnline = () => {
       setOnline(true);
-      if (readOfflineQueue().length > 0) {
-        void handleSyncQueue();
-      }
+      if (readOfflineQueue().length > 0) void handleSyncQueue();
     };
     const handleOffline = () => setOnline(false);
 
     window.addEventListener("online", handleOnline);
     window.addEventListener("offline", handleOffline);
 
-    if (isOnlineNow && pendingCount > 0) {
-      void handleSyncQueue();
-    }
+    if (isOnlineNow && pendingCount > 0) void handleSyncQueue();
 
     return () => {
       window.removeEventListener("online", handleOnline);
@@ -287,46 +337,17 @@ export default function ProviderReportsPage() {
     void loadPeriodData(month, true);
   }, [loadPeriodData, month]);
 
-  // Realtime subscription: auto-recalculate monthly counts & sheet statuses
+  // Realtime refresh for encounters, extractions, tallies, and monthly logs
   useEffect(() => {
     if (!facilityId) return;
-
-    const refresh = () => {
-      void loadPeriodData(month, false);
-    };
+    const refresh = () => void loadPeriodData(month, false);
 
     const channel = supabase
       .channel(`reports-live-${facilityId}-${month}`)
-      .on(
-        "postgres_changes",
-        {
-          event: "*",
-          schema: "public",
-          table: "encounters",
-          filter: `facility_id=eq.${facilityId}`,
-        },
-        refresh
-      )
-      .on(
-        "postgres_changes",
-        {
-          event: "*",
-          schema: "public",
-          table: "register_extractions",
-          filter: `facility_id=eq.${facilityId}`,
-        },
-        refresh
-      )
-      .on(
-        "postgres_changes",
-        {
-          event: "*",
-          schema: "public",
-          table: "dhis2_tallies",
-          filter: `facility_id=eq.${facilityId}`,
-        },
-        refresh
-      )
+      .on("postgres_changes", { event: "*", schema: "public", table: "encounters", filter: `facility_id=eq.${facilityId}` }, refresh)
+      .on("postgres_changes", { event: "*", schema: "public", table: "register_extractions", filter: `facility_id=eq.${facilityId}` }, refresh)
+      .on("postgres_changes", { event: "*", schema: "public", table: "dhis2_tallies", filter: `facility_id=eq.${facilityId}` }, refresh)
+      .on("postgres_changes", { event: "*", schema: "public", table: "nhmis_facility_monthly_logs", filter: `facility_id=eq.${facilityId}` }, refresh)
       .subscribe();
 
     return () => {
@@ -346,6 +367,11 @@ export default function ProviderReportsPage() {
     return Number.isNaN(manualNum) || manualNum !== r.systemCount;
   });
 
+  const visibleRows = useMemo(() => {
+    if (activeSectionFilter === "all") return rows;
+    return rows.filter((r) => NHMIS_SECTIONS[r.section].coreEight);
+  }, [activeSectionFilter, rows]);
+
   async function handleSaveReconciliation() {
     if (!facilityId) return;
     setError("");
@@ -357,7 +383,8 @@ export default function ProviderReportsPage() {
       const manualNum =
         r.manualCount.trim() === "" ? null : Number(r.manualCount.trim());
       const hasDiscrepancy =
-        manualNum !== null && (Number.isNaN(manualNum) || manualNum !== r.systemCount);
+        manualNum !== null &&
+        (Number.isNaN(manualNum) || manualNum !== r.systemCount);
 
       return {
         facility_id: facilityId,
@@ -373,14 +400,10 @@ export default function ProviderReportsPage() {
 
     const isOfflineNow = typeof navigator !== "undefined" && !navigator.onLine;
     if (!online || isOfflineNow) {
-      for (const p of payloads) {
-        enqueueMutation("dhis2_tallies", p);
-      }
+      for (const p of payloads) enqueueMutation("dhis2_tallies", p);
       setQueueCount(readOfflineQueue().length);
       setSaving(false);
-      setNotice(
-        "No internet: counts saved on this device and will upload automatically."
-      );
+      setNotice("No internet: counts saved on this device and will upload automatically.");
       return;
     }
 
@@ -391,36 +414,84 @@ export default function ProviderReportsPage() {
       });
 
     setSaving(false);
-
     if (upsertErr) {
       setError(upsertErr.message);
       return;
     }
-
-    setNotice(`Saved counts for ${month}.`);
+    setNotice(`Saved reconciliation for ${month}.`);
   }
 
-  function handleExportCsv() {
-    const period = month.replace("-", "");
-    const header = "dataelement,period,orgunit,categoryoptioncombo,value";
-    const lines = rows.map(
-      (r) => `${r.code},${period},${facilityCode},default,${r.systemCount}`
-    );
-    const csv = [header, ...lines].join("\n");
-    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+  function downloadFile(filename: string, content: string, mime: string) {
+    const blob = new Blob([content], { type: mime });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `healthpad-dhis2-${facilityCode}-${period}.csv`;
+    a.download = filename;
     a.click();
     URL.revokeObjectURL(url);
   }
 
+  function handleExportDhis2Csv() {
+    if (!isPeriodValid) {
+      setError("Invalid reporting period. Use YYYY-MM.");
+      return;
+    }
+
+    const seen = new Set<string>();
+    const header =
+      "dataElement,period,orgUnit,categoryOptionCombo,attributeOptionCombo,value";
+    const lines: string[] = [];
+
+    for (const r of rows) {
+      const dedupeKey = buildDataValueSetDedupeKey({
+        orgUnit: effectiveOrgUnit,
+        period,
+        dataElement: r.dhis2DataElement,
+        categoryOptionCombo: r.categoryOptionCombo,
+        attributeOptionCombo: r.attributeOptionCombo,
+      });
+      if (seen.has(dedupeKey)) continue;
+      seen.add(dedupeKey);
+
+      lines.push(
+        `${r.dhis2DataElement},${period},${effectiveOrgUnit},${r.categoryOptionCombo},${r.attributeOptionCombo},${r.systemCount}`
+      );
+    }
+
+    downloadFile(
+      `healthpad-dhis2-dataValueSets-${effectiveOrgUnit}-${period}.csv`,
+      [header, ...lines].join("\n"),
+      "text/csv;charset=utf-8;"
+    );
+  }
+
+  function handleExportNhmisSummaryCsv() {
+    const header = "Section,Section Title,Indicator Code,Indicator,App Count,Paper Count,Status";
+    const lines = rows.map((r) => {
+      const sec = NHMIS_SECTIONS[r.section];
+      const hasManual = r.manualCount.trim() !== "";
+      const manualNum = Number(r.manualCount);
+      const status = !hasManual
+        ? "Not Checked"
+        : manualNum === r.systemCount
+        ? "Matches"
+        : `Variance (${manualNum - r.systemCount})`;
+      return `"S${sec.section}","${sec.title}","${r.code}","${r.label}",${r.systemCount},${hasManual ? r.manualCount : ""},${status}`;
+    });
+
+    downloadFile(
+      `healthpad-nhmis-19-section-summary-${effectiveOrgUnit}-${period}.csv`,
+      [header, ...lines].join("\n"),
+      "text/csv;charset=utf-8;"
+    );
+  }
+
   function handleExportJson() {
-    const period = month.replace("-", "");
     const payload = {
-      orgUnit: facilityCode,
+      orgUnit: effectiveOrgUnit,
+      facilityCode,
       period,
+      submissionDeadlineDay: NHMIS_SUBMISSION_DAY_DEADLINE,
       generatedAt: new Date().toISOString(),
       registerSummary: {
         verifiedSheets,
@@ -428,24 +499,23 @@ export default function ProviderReportsPage() {
         discrepancyAlerts: discrepancies.length,
       },
       dataValues: rows.map((r) => ({
-        dataElement: r.code,
+        dataElement: r.dhis2DataElement,
+        section: r.section,
         indicator: r.label,
         period,
-        orgUnit: facilityCode,
-        categoryOptionCombo: "default",
+        orgUnit: effectiveOrgUnit,
+        categoryOptionCombo: r.categoryOptionCombo,
+        attributeOptionCombo: r.attributeOptionCombo,
         value: r.systemCount,
         manualTally: r.manualCount.trim() === "" ? null : Number(r.manualCount),
       })),
     };
-    const blob = new Blob([JSON.stringify(payload, null, 2)], {
-      type: "application/json;charset=utf-8;",
-    });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `healthpad-dhis2-${facilityCode}-${period}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
+
+    downloadFile(
+      `healthpad-dhis2-${effectiveOrgUnit}-${period}.json`,
+      JSON.stringify(payload, null, 2),
+      "application/json;charset=utf-8;"
+    );
   }
 
   return (
@@ -453,10 +523,10 @@ export default function ProviderReportsPage() {
       <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3">
         <div>
           <h2 className="text-xl font-semibold tracking-tight text-[#0A1628]">
-            Monthly DHIS2 Report
+            Monthly NHMIS &amp; DHIS2 Reports
           </h2>
           <p className="text-sm text-[#64748B] mt-0.5">
-            Compare app visit counts with your paper tally book before sending.
+            Reconcile counts before the {NHMIS_SUBMISSION_DAY_DEADLINE}th-of-month LGA deadline and export DHIS2-native CSVs.
           </p>
         </div>
 
@@ -468,11 +538,7 @@ export default function ProviderReportsPage() {
                 : "bg-amber-50 text-amber-800 border-amber-200"
             }`}
           >
-            {online ? (
-              <WifiHigh className="w-3.5 h-3.5" />
-            ) : (
-              <WifiSlash className="w-3.5 h-3.5" />
-            )}
+            {online ? <WifiHigh className="w-3.5 h-3.5" /> : <WifiSlash className="w-3.5 h-3.5" />}
             <span>{online ? "Online" : "Saving Offline"}</span>
           </span>
 
@@ -497,6 +563,15 @@ export default function ProviderReportsPage() {
         </div>
       </div>
 
+      {isFuturePeriod && (
+        <div className="p-3 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-900 flex items-center gap-2">
+          <ShieldWarning className="w-4 h-4 shrink-0" />
+          <span>
+            You selected a future reporting period (<strong>{period}</strong>). DHIS2 typically rejects future monthly submissions.
+          </span>
+        </div>
+      )}
+
       {error && (
         <div className="p-3 rounded-lg bg-red-50 border border-red-200 text-xs text-red-700 flex items-start gap-2">
           <WarningCircle className="w-4 h-4 shrink-0 mt-0.5" />
@@ -517,27 +592,19 @@ export default function ProviderReportsPage() {
           <p className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
             Checked Photo Sheets
           </p>
-          <p className="text-2xl font-semibold text-[#0A1628] mt-1">
-            {verifiedSheets}
-          </p>
+          <p className="text-2xl font-semibold text-[#0A1628] mt-1">{verifiedSheets}</p>
         </div>
         <div className="rounded-xl bg-white border border-[#E2E8F0] p-4">
           <p className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
             Photos Waiting
           </p>
-          <p className="text-2xl font-semibold text-amber-700 mt-1">
-            {pendingSheets}
-          </p>
+          <p className="text-2xl font-semibold text-amber-700 mt-1">{pendingSheets}</p>
         </div>
         <div className="rounded-xl bg-white border border-[#E2E8F0] p-4">
           <p className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
             Count Differences
           </p>
-          <p
-            className={`text-2xl font-semibold mt-1 ${
-              discrepancies.length > 0 ? "text-red-600" : "text-emerald-700"
-            }`}
-          >
+          <p className={`text-2xl font-semibold mt-1 ${discrepancies.length > 0 ? "text-red-600" : "text-emerald-700"}`}>
             {discrepancies.length}
           </p>
         </div>
@@ -546,33 +613,61 @@ export default function ProviderReportsPage() {
       {/* Tally Check Table */}
       <section className="rounded-xl bg-white border border-[#E2E8F0] overflow-hidden">
         <div className="px-5 py-3.5 border-b border-[#E2E8F0] flex flex-wrap items-center justify-between gap-2">
-          <span className="text-xs font-semibold uppercase tracking-wider text-[#64748B]">
-            Monthly Totals ({month.replace("-", "")})
-          </span>
+          <div className="flex items-center gap-3">
+            <span className="text-xs font-semibold uppercase tracking-wider text-[#64748B]">
+              NHMIS Totals ({period})
+            </span>
+            <div className="flex gap-1">
+              <button
+                type="button"
+                onClick={() => setActiveSectionFilter("core")}
+                className={`px-2 py-0.5 rounded text-[11px] font-semibold ${
+                  activeSectionFilter === "core"
+                    ? "bg-[#0A1628] text-white"
+                    : "bg-[#F1F5F9] text-[#475569]"
+                }`}
+              >
+                Core 8
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveSectionFilter("all")}
+                className={`px-2 py-0.5 rounded text-[11px] font-semibold ${
+                  activeSectionFilter === "all"
+                    ? "bg-[#0A1628] text-white"
+                    : "bg-[#F1F5F9] text-[#475569]"
+                }`}
+              >
+                All Mapped
+              </button>
+            </div>
+          </div>
+
           <span className="text-[11px] text-[#64748B]">
-            Clinic Code:{" "}
-            <strong className="font-mono text-[#0A1628]">{facilityCode}</strong>
+            OrgUnit:{" "}
+            <strong className="font-mono text-[#0A1628]">{effectiveOrgUnit}</strong>
           </span>
         </div>
 
         {loading ? (
           <div className="p-8 text-center text-xs text-[#64748B]">
-            Counting visits for {month}...
+            Counting NHMIS visits for {month}...
           </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead className="bg-[#F8FAFC] border-b border-[#E2E8F0] text-[#64748B]">
                 <tr>
-                  <th className="px-5 py-3 font-semibold">Service</th>
-                  <th className="px-4 py-3 font-semibold">Code</th>
+                  <th className="px-5 py-3 font-semibold">Section</th>
+                  <th className="px-4 py-3 font-semibold">Indicator</th>
+                  <th className="px-4 py-3 font-semibold">DHIS2 Element</th>
                   <th className="px-4 py-3 font-semibold">App Count</th>
                   <th className="px-4 py-3 font-semibold">Paper Book</th>
                   <th className="px-4 py-3 font-semibold">Check</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#E2E8F0]">
-                {rows.map((r) => {
+                {visibleRows.map((r) => {
                   const hasManual = r.manualCount.trim() !== "";
                   const manualNum = Number(r.manualCount);
                   const mismatch =
@@ -580,11 +675,14 @@ export default function ProviderReportsPage() {
 
                   return (
                     <tr key={r.code}>
-                      <td className="px-5 py-3.5 font-medium text-[#0A1628]">
+                      <td className="px-5 py-3.5 font-mono text-[#64748B]">
+                        S{r.section}
+                      </td>
+                      <td className="px-4 py-3.5 font-medium text-[#0A1628]">
                         {r.label}
                       </td>
-                      <td className="px-4 py-3.5 font-mono text-[#64748B]">
-                        {r.code}
+                      <td className="px-4 py-3.5 font-mono text-[11px] text-[#64748B]">
+                        {r.dhis2DataElement}
                       </td>
                       <td className="px-4 py-3.5 font-mono font-semibold text-[#0A1628]">
                         {r.systemCount}
@@ -635,6 +733,15 @@ export default function ProviderReportsPage() {
 
           <button
             type="button"
+            onClick={handleExportNhmisSummaryCsv}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg border border-[#E2E8F0] bg-white text-xs font-semibold text-[#0A1628] hover:bg-[#F1F5F9]"
+          >
+            <FileText className="w-4 h-4 text-[#0A1628]" />
+            <span>NHMIS Summary CSV</span>
+          </button>
+
+          <button
+            type="button"
             onClick={handleExportJson}
             className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg border border-[#E2E8F0] bg-white text-xs font-semibold text-[#0A1628] hover:bg-[#F1F5F9]"
           >
@@ -644,11 +751,11 @@ export default function ProviderReportsPage() {
 
           <button
             type="button"
-            onClick={handleExportCsv}
+            onClick={handleExportDhis2Csv}
             className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#006EFF] text-white text-xs font-semibold hover:bg-[#0058CC]"
           >
             <FileCsv className="w-4 h-4" />
-            <span>Download DHIS2 CSV</span>
+            <span>DHIS2 Import CSV</span>
           </button>
         </div>
       </section>
