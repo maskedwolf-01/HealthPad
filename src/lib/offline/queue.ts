@@ -4,7 +4,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 export type QueuedMutation = {
   id: string;
-  table: "encounters" | "dhis2_tallies";
+  table: "encounters" | "dhis2_tallies" | "nhmis_facility_monthly_logs";
   payload: Record<string, unknown>;
   createdAt: string;
 };
@@ -124,6 +124,18 @@ export async function flushQueue(supabase: SupabaseClient): Promise<{
       const { error } = await supabase.from("dhis2_tallies").upsert(item.payload, {
         onConflict: "facility_id,period_month,indicator_code",
       });
+
+      if (!error) {
+        syncedCount += 1;
+      } else {
+        remaining.push(item);
+      }
+    } else if (item.table === "nhmis_facility_monthly_logs") {
+      const { error } = await supabase
+        .from("nhmis_facility_monthly_logs")
+        .upsert(item.payload, {
+          onConflict: "facility_id,period,indicator_key",
+        });
 
       if (!error) {
         syncedCount += 1;
