@@ -220,6 +220,7 @@ export default function ProviderRecoveryPage() {
       return;
     }
 
+    window.dispatchEvent(new Event("healthpad:recovery-changed"));
     setNotice(`Restored folder "${folder.name}" to Records Library.`);
     await loadRecovery(facilityId, false);
   }
@@ -242,6 +243,7 @@ export default function ProviderRecoveryPage() {
       return;
     }
 
+    window.dispatchEvent(new Event("healthpad:recovery-changed"));
     setNotice(`Restored "${file.source_file_name}" to Records Library.`);
     await loadRecovery(facilityId, false);
   }
@@ -268,6 +270,7 @@ export default function ProviderRecoveryPage() {
         return;
       }
 
+      window.dispatchEvent(new Event("healthpad:recovery-changed"));
       setNotice(`Permanently deleted folder "${folder.name}".`);
       await loadRecovery(facilityId, false);
       return;
@@ -288,6 +291,7 @@ export default function ProviderRecoveryPage() {
       return;
     }
 
+    window.dispatchEvent(new Event("healthpad:recovery-changed"));
     setNotice(`Permanently deleted "${file.source_file_name}".`);
     await loadRecovery(facilityId, false);
   }
