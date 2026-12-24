@@ -12,6 +12,7 @@ import {
   ArrowLeft,
 } from "@phosphor-icons/react";
 import { createClient } from "@/lib/supabase/client";
+import ConfirmDialog from "@/components/ui/ConfirmDialog";
 
 type DeletedFolder = {
   id: string;
@@ -31,6 +32,11 @@ type DeletedFile = {
     hp_id: string;
   } | null;
 };
+
+type PendingPermanentDelete =
+  | { kind: "folder"; folder: DeletedFolder }
+  | { kind: "file"; file: DeletedFile }
+  | null;
 
 const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -72,11 +78,12 @@ export default function ProviderRecoveryPage() {
   const [files, setFiles] = useState<DeletedFile[]>([]);
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<PendingPermanentDelete>(null);
+  const [deletingForever, setDeletingForever] = useState(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const [nowMs, setNowMs] = useState(() => Date.now());
 
-  // Tick countdown every minute
   useEffect(() => {
     const id = window.setInterval(() => setNowMs(Date.now()), 60_000);
     return () => window.clearInterval(id);
@@ -87,7 +94,6 @@ export default function ProviderRecoveryPage() {
       if (showSpinner) setLoading(true);
       setError("");
 
-      // Auto-purge anything older than 7 days
       const cutoffIso = new Date(Date.now() - SEVEN_DAYS_MS).toISOString();
       await Promise.all([
         supabase
@@ -163,7 +169,6 @@ export default function ProviderRecoveryPage() {
     };
   }, [loadRecovery, supabase]);
 
-  // Realtime sync
   useEffect(() => {
     if (!facilityId) return;
 
@@ -219,36 +224,6 @@ export default function ProviderRecoveryPage() {
     await loadRecovery(facilityId, false);
   }
 
-  async function handleDeleteFolderForever(folder: DeletedFolder) {
-    if (!facilityId) return;
-    if (
-      !window.confirm(
-        `Permanently delete folder "${folder.name}"? This cannot be undone.`
-      )
-    ) {
-      return;
-    }
-
-    setBusyId(folder.id);
-    setError("");
-    setNotice("");
-
-    const { error: err } = await supabase
-      .from("clinic_folders")
-      .delete()
-      .eq("id", folder.id)
-      .eq("facility_id", facilityId);
-
-    setBusyId(null);
-    if (err) {
-      setError(err.message);
-      return;
-    }
-
-    setNotice(`Permanently deleted folder "${folder.name}".`);
-    await loadRecovery(facilityId, false);
-  }
-
   async function handleRestoreFile(file: DeletedFile) {
     if (!facilityId) return;
     setBusyId(file.id);
@@ -271,27 +246,43 @@ export default function ProviderRecoveryPage() {
     await loadRecovery(facilityId, false);
   }
 
-  async function handleDeleteFileForever(file: DeletedFile) {
-    if (!facilityId) return;
-    if (
-      !window.confirm(
-        `Permanently delete "${file.source_file_name}"? This cannot be undone.`
-      )
-    ) {
-      return;
-    }
-
-    setBusyId(file.id);
+  async function handleConfirmPermanentDelete() {
+    if (!facilityId || !pendingDelete) return;
+    setDeletingForever(true);
     setError("");
     setNotice("");
 
+    if (pendingDelete.kind === "folder") {
+      const { folder } = pendingDelete;
+      const { error: err } = await supabase
+        .from("clinic_folders")
+        .delete()
+        .eq("id", folder.id)
+        .eq("facility_id", facilityId);
+
+      setDeletingForever(false);
+      setPendingDelete(null);
+
+      if (err) {
+        setError(err.message);
+        return;
+      }
+
+      setNotice(`Permanently deleted folder "${folder.name}".`);
+      await loadRecovery(facilityId, false);
+      return;
+    }
+
+    const { file } = pendingDelete;
     const { error: err } = await supabase
       .from("register_extractions")
       .delete()
       .eq("id", file.id)
       .eq("facility_id", facilityId);
 
-    setBusyId(null);
+    setDeletingForever(false);
+    setPendingDelete(null);
+
     if (err) {
       setError(err.message);
       return;
@@ -305,6 +296,23 @@ export default function ProviderRecoveryPage() {
 
   return (
     <div className="space-y-6">
+      <ConfirmDialog
+        open={Boolean(pendingDelete)}
+        title={
+          pendingDelete?.kind === "folder"
+            ? `Permanently delete folder "${pendingDelete.folder.name}"?`
+            : `Permanently delete "${pendingDelete?.file.source_file_name || "file"}"?`
+        }
+        description="This action cannot be undone. The item will be wiped from the clinic archive immediately."
+        confirmLabel="Delete Forever"
+        tone="danger"
+        loading={deletingForever}
+        onConfirm={() => void handleConfirmPermanentDelete()}
+        onCancel={() => {
+          if (!deletingForever) setPendingDelete(null);
+        }}
+      />
+
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <Link
@@ -408,7 +416,7 @@ export default function ProviderRecoveryPage() {
                         <button
                           type="button"
                           disabled={busy}
-                          onClick={() => void handleDeleteFolderForever(folder)}
+                          onClick={() => setPendingDelete({ kind: "folder", folder })}
                           className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-red-200 bg-red-50 text-xs font-semibold text-red-700 hover:bg-red-100 disabled:opacity-50"
                         >
                           <Trash className="w-3.5 h-3.5" />
@@ -472,7 +480,7 @@ export default function ProviderRecoveryPage() {
                         <button
                           type="button"
                           disabled={busy}
-                          onClick={() => void handleDeleteFileForever(file)}
+                          onClick={() => setPendingDelete({ kind: "file", file })}
                           className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-red-200 bg-red-50 text-xs font-semibold text-red-700 hover:bg-red-100 disabled:opacity-50"
                         >
                           <Trash className="w-3.5 h-3.5" />
