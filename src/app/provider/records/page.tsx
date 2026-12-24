@@ -77,10 +77,12 @@ const REGISTER_TYPES = [
 ];
 
 const STORAGE_BUCKET = "register-scans";
+const MAX_UPLOAD_BYTES = 10 * 1024 * 1024; // 10 MB
 
 export default function ProviderRecordsLibraryPage() {
   const supabase = useMemo(() => createClient(), []);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const uploadLockRef = useRef(false);
 
   const [facilityId, setFacilityId] = useState<string | null>(null);
   const [userId, setUserId] = useState<string | null>(null);
@@ -322,46 +324,61 @@ export default function ProviderRecordsLibraryPage() {
   async function handleDirectUpload(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     e.target.value = "";
-    if (!file || !facilityId) return;
+    if (!file || !facilityId || uploadLockRef.current) return;
 
+    if (file.size === 0) {
+      setError("Selected file is empty.");
+      return;
+    }
+    if (file.size > MAX_UPLOAD_BYTES) {
+      setError("File exceeds the 10 MB clinic upload limit.");
+      return;
+    }
+
+    uploadLockRef.current = true;
     setUploading(true);
     setError("");
     setNotice("");
 
-    const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
-    const path = `${facilityId}/raw/${Date.now()}-${safeName}`;
+    try {
+      const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+      const path = `${facilityId}/raw/${Date.now()}-${safeName}`;
 
-    const { error: uploadErr } = await supabase.storage
-      .from(STORAGE_BUCKET)
-      .upload(path, file, { upsert: false });
+      const { error: uploadErr } = await supabase.storage
+        .from(STORAGE_BUCKET)
+        .upload(path, file, { upsert: false });
 
-    if (uploadErr) {
+      if (uploadErr) {
+        setError(`Upload failed: ${uploadErr.message}`);
+        return;
+      }
+
+      const { error: insertErr } = await supabase.from("register_extractions").insert({
+        facility_id: facilityId,
+        folder_id: viewMode === "folders" ? activeFolderId : null,
+        patient_id: viewMode === "patients" ? activePatientId : null,
+        register_type: uploadCategory,
+        source_file_name: file.name,
+        status: "raw_archive",
+        flagged_count: 0,
+        extracted_rows: [],
+        image_url: path,
+        created_by: userId ?? null,
+      });
+
+      if (insertErr) {
+        setError(`File uploaded, but record could not be saved: ${insertErr.message}`);
+        return;
+      }
+
+      setNotice(
+        `Uploaded "${file.name}" directly to private clinic storage without AI rewriting.`
+      );
+      await loadData(facilityId, false);
+    } finally {
+      uploadLockRef.current = false;
       setUploading(false);
-      setError(`Upload failed: ${uploadErr.message}`);
-      return;
     }
-
-    const { error: insertErr } = await supabase.from("register_extractions").insert({
-      facility_id: facilityId,
-      folder_id: viewMode === "folders" ? activeFolderId : null,
-      patient_id: viewMode === "patients" ? activePatientId : null,
-      register_type: uploadCategory,
-      source_file_name: file.name,
-      status: "raw_archive",
-      flagged_count: 0,
-      extracted_rows: [],
-      image_url: path,
-      created_by: userId ?? null,
-    });
-
-    setUploading(false);
-    if (insertErr) {
-      setError(`File uploaded, but record could not be saved: ${insertErr.message}`);
-      return;
-    }
-
-    setNotice(`Uploaded "${file.name}" directly to private clinic storage without AI rewriting.`);
-    await loadData(facilityId, false);
   }
 
   async function handleOpenFile(storedValue: string) {
