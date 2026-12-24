@@ -2,7 +2,7 @@
 
 import React, { useMemo, useState, Suspense } from "react";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import {
   CaretLeft,
   EnvelopeSimple,
@@ -31,7 +31,6 @@ function getSafeNextPath(raw: string | null): string | null {
 }
 
 function LoginForm() {
-  const router = useRouter();
   const searchParams = useSearchParams();
   const supabase = useMemo(() => createClient(), []);
 
@@ -74,8 +73,8 @@ function LoginForm() {
         target = profile.facility_id ? "/provider" : "/onboarding";
       }
 
-      router.refresh();
-      router.replace(target);
+      // Full navigation ensures fresh Supabase auth cookies are committed before /provider/* renders
+      window.location.assign(target);
     } catch (err) {
       const message =
         err instanceof Error ? err.message : "Could not complete sign in.";
@@ -216,22 +215,22 @@ function LoginForm() {
             </form>
           </div>
 
-<p className="text-center text-xs text-[#475569] shrink-0 pt-1">
-  Patient with a clinic ID?{" "}
- <Link
-    href="/login/patient"
-    className="font-bold text-[#006EFF] hover:underline"
-  >
-    Patient login
-  </Link>{" "}
-  ·{" "}
-  <Link
-    href="/onboarding"
-    className="font-bold text-[#006EFF] hover:underline"
-  >
-    Create staff account
-  </Link>
-</p>
+          <p className="text-center text-xs text-[#475569] shrink-0 pt-1">
+            Patient with a clinic ID?{" "}
+            <Link
+              href="/login/patient"
+              className="font-bold text-[#006EFF] hover:underline"
+            >
+              Patient login
+            </Link>{" "}
+            ·{" "}
+            <Link
+              href="/onboarding"
+              className="font-bold text-[#006EFF] hover:underline"
+            >
+              Create staff account
+            </Link>
+          </p>
         </div>
       </div>
     </div>
