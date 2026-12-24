@@ -9,6 +9,7 @@ import {
   ChartBar,
   UsersThree,
   ArrowUpRight,
+  Trash,
 } from "@phosphor-icons/react";
 import { createClient } from "@/lib/supabase/client";
 
@@ -16,6 +17,7 @@ type OverviewStats = {
   patientCount: number | null;
   pendingOcr: number | null;
   monthVisits: number | null;
+  recoveryCount: number;
 };
 
 const WORKFLOWS = [
@@ -47,6 +49,13 @@ const WORKFLOWS = [
     badge: "Reports",
     icon: ChartBar,
   },
+  {
+    href: "/provider/recovery",
+    title: "Recovery Bin",
+    desc: "Restore deleted folders or files before they are wiped after 7 days.",
+    badge: "7-Day Hold",
+    icon: Trash,
+  },
 ];
 
 export default function ProviderOverviewPage() {
@@ -56,6 +65,7 @@ export default function ProviderOverviewPage() {
     patientCount: null,
     pendingOcr: null,
     monthVisits: null,
+    recoveryCount: 0,
   });
 
   const loadStats = useCallback(
@@ -68,7 +78,13 @@ export default function ProviderOverviewPage() {
         Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1)
       ).toISOString();
 
-      const [patientsRes, ocrRes, visitsRes] = await Promise.all([
+      const [
+        patientsRes,
+        ocrRes,
+        visitsRes,
+        deletedFoldersRes,
+        deletedFilesRes,
+      ] = await Promise.all([
         supabase
           .from("patients")
           .select("id", { count: "exact", head: true })
@@ -77,19 +93,32 @@ export default function ProviderOverviewPage() {
           .from("register_extractions")
           .select("id", { count: "exact", head: true })
           .eq("facility_id", facId)
-          .eq("status", "pending_review"),
+          .eq("status", "pending_review")
+          .is("deleted_at", null),
         supabase
           .from("encounters")
           .select("id", { count: "exact", head: true })
           .eq("facility_id", facId)
           .gte("created_at", monthStart)
           .lt("created_at", nextMonthStart),
+        supabase
+          .from("clinic_folders")
+          .select("id", { count: "exact", head: true })
+          .eq("facility_id", facId)
+          .not("deleted_at", "is", null),
+        supabase
+          .from("register_extractions")
+          .select("id", { count: "exact", head: true })
+          .eq("facility_id", facId)
+          .not("deleted_at", "is", null),
       ]);
 
       setStats({
         patientCount: patientsRes.count ?? 0,
         pendingOcr: ocrRes.count ?? 0,
         monthVisits: visitsRes.count ?? 0,
+        recoveryCount:
+          (deletedFoldersRes.count ?? 0) + (deletedFilesRes.count ?? 0),
       });
     },
     [supabase]
@@ -125,7 +154,7 @@ export default function ProviderOverviewPage() {
     };
   }, [loadStats, supabase]);
 
-  // Realtime subscription: keep all 3 clinic counters fresh automatically
+  // Realtime subscription: keep all clinic counters fresh automatically
   useEffect(() => {
     if (!facilityId) return;
 
@@ -161,6 +190,16 @@ export default function ProviderOverviewPage() {
           event: "*",
           schema: "public",
           table: "register_extractions",
+          filter: `facility_id=eq.${facilityId}`,
+        },
+        refresh
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "clinic_folders",
           filter: `facility_id=eq.${facilityId}`,
         },
         refresh
@@ -232,6 +271,8 @@ export default function ProviderOverviewPage() {
       <div className="rounded-xl bg-white border border-[#E2E8F0] divide-y divide-[#E2E8F0]">
         {WORKFLOWS.map((w) => {
           const Icon = w.icon;
+          const isRecovery = w.href === "/provider/recovery";
+          const hasRecovery = isRecovery && stats.recoveryCount > 0;
           return (
             <Link
               key={w.href}
@@ -250,6 +291,11 @@ export default function ProviderOverviewPage() {
                     <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-[#F1F5F9] text-[#475569]">
                       {w.badge}
                     </span>
+                    {hasRecovery && (
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500 text-[#0A1628]">
+                        {stats.recoveryCount}
+                      </span>
+                    )}
                   </div>
                   <p className="text-xs text-[#64748B] truncate mt-0.5">
                     {w.desc}
