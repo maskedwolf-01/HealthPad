@@ -190,15 +190,18 @@ export default function ProviderLayout({
     };
   }, [deviceId, router, supabase]);
 
-  // 2. Keep auth state synced across tabs (e.g. sign-out in another tab)
+  // 2. Keep auth state synced across tabs, guarded against transient events
   useEffect(() => {
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((event) => {
-      if (event === "SIGNED_OUT") {
-        setDeskLocked(false);
-        router.replace("/login");
-        router.refresh();
+    } = supabase.auth.onAuthStateChange(async (event, session) => {
+      if (event === "SIGNED_OUT" && !session) {
+        const { data } = await supabase.auth.getSession();
+        if (!data.session) {
+          setDeskLocked(false);
+          router.replace("/login");
+          router.refresh();
+        }
       }
     });
 
@@ -360,14 +363,15 @@ export default function ProviderLayout({
 
   async function handleSignOut() {
     if (deviceId) {
-      await supabase
-        .rpc("clear_device_desk_lock", { p_device_id: deviceId })
-        .then(() => null, () => null);
+      try {
+        await supabase.rpc("clear_device_desk_lock", { p_device_id: deviceId });
+      } catch {
+        // Non-blocking: still proceed with sign-out
+      }
     }
     setDeskLocked(false);
     await supabase.auth.signOut();
-    router.replace("/login");
-    router.refresh();
+    window.location.assign("/login");
   }
 
   if (loading) {
