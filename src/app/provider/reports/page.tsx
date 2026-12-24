@@ -282,10 +282,13 @@ export default function ProviderReportsPage() {
     let lastError = "";
 
     for (const item of pending) {
-      if (item.table === "dhis2_tallies") {
+      const tableName = item.table as string;
+      const rawPayload = item.payload as Record<string, unknown>;
+
+      if (tableName === "dhis2_tallies") {
         const { error: err } = await supabase
           .from("dhis2_tallies")
-          .upsert(item.payload, {
+          .upsert(rawPayload as never, {
             onConflict: "facility_id,period_month,indicator_code",
           });
         if (!err) {
@@ -295,10 +298,10 @@ export default function ProviderReportsPage() {
           failed += 1;
           lastError = err.message;
         }
-      } else if (item.table === "nhmis_facility_monthly_logs") {
+      } else if (tableName === "nhmis_facility_monthly_logs") {
         const { error: err } = await supabase
           .from("nhmis_facility_monthly_logs")
-          .upsert(item.payload, {
+          .upsert(rawPayload as never, {
             onConflict: "facility_id,period,indicator_key",
           });
         if (!err) {
@@ -310,9 +313,9 @@ export default function ProviderReportsPage() {
         }
       } else {
         const payloadToInsert =
-          !item.payload.recorded_by && user?.id
-            ? { ...item.payload, recorded_by: user.id }
-            : item.payload;
+          !rawPayload.recorded_by && user?.id
+            ? { ...rawPayload, recorded_by: user.id }
+            : rawPayload;
 
         if (!payloadToInsert.recorded_by) {
           failed += 1;
@@ -321,8 +324,8 @@ export default function ProviderReportsPage() {
         }
 
         const { error: err } = await supabase
-          .from(item.table)
-          .insert(payloadToInsert);
+          .from(tableName as never)
+          .insert(payloadToInsert as never);
         if (!err) {
           removeQueuedMutation(item.id);
           synced += 1;
@@ -423,11 +426,11 @@ export default function ProviderReportsPage() {
 
     const periodDate = `${month}-01`;
     const payloads = rows.map((r) => {
-      const manualNum =
-        r.manualCount.trim() === "" ? null : Number(r.manualCount.trim());
+      const trimmed = r.manualCount.trim();
+      const parsed = trimmed === "" ? null : Number(trimmed);
+      const manualNum = parsed !== null && !Number.isNaN(parsed) ? parsed : null;
       const hasDiscrepancy =
-        manualNum !== null &&
-        (Number.isNaN(manualNum) || manualNum !== r.systemCount);
+        trimmed !== "" && (manualNum === null || manualNum !== r.systemCount);
 
       return {
         facility_id: facilityId,
@@ -435,7 +438,7 @@ export default function ProviderReportsPage() {
         indicator_code: r.code,
         indicator_label: r.label,
         system_count: r.systemCount,
-        manual_count: Number.isNaN(manualNum as number) ? null : manualNum,
+        manual_count: manualNum,
         discrepancy_flag: hasDiscrepancy,
         status: hasDiscrepancy ? "draft" : "reconciled",
       };
@@ -472,7 +475,7 @@ export default function ProviderReportsPage() {
         action: "reports.reconciliation_saved",
         entity_type: "dhis2_tallies",
         metadata: {
-          period: period,
+          period,
           discrepancies_count: discrepancies.length,
         },
       });
@@ -736,7 +739,6 @@ export default function ProviderReportsPage() {
         </div>
       )}
 
-      {/* Summary KPIs */}
       <div className="grid sm:grid-cols-3 gap-4">
         <div className="rounded-xl bg-white border border-[#E2E8F0] p-4">
           <p className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
@@ -760,7 +762,6 @@ export default function ProviderReportsPage() {
         </div>
       </div>
 
-      {/* Tally Check Table */}
       <section className="rounded-xl bg-white border border-[#E2E8F0] overflow-hidden">
         <div className="px-5 py-3.5 border-b border-[#E2E8F0] flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-3">
@@ -910,7 +911,6 @@ export default function ProviderReportsPage() {
         </div>
       </section>
 
-      {/* Facility-Level Monthly Logs (Sections 2, 18, 19) */}
       <section className="rounded-xl bg-white border border-[#E2E8F0] p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
