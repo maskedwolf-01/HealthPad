@@ -20,7 +20,7 @@ import {
 } from "@/lib/patients/duplicateCheck";
 
 function generateHpId() {
-  const num = Math.floor(1000 + Math.random() * 9000);
+  const num = Math.floor(100000 + Math.random() * 900000);
   return `HP-${num}-NG`;
 }
 
@@ -44,6 +44,8 @@ function NewPatientForm() {
   const [phone, setPhone] = useState(searchParams.get("q") || "");
   const [sex, setSex] = useState<"F" | "M">("F");
   const [dateOfBirth, setDateOfBirth] = useState("");
+  const [allergiesInput, setAllergiesInput] = useState("");
+  const [wardAddress, setWardAddress] = useState("");
   const [consentGiven, setConsentGiven] = useState(false);
 
   const [duplicates, setDuplicates] = useState<DuplicateHit[]>([]);
@@ -69,14 +71,16 @@ function NewPatientForm() {
       .limit(200);
     setCheckingDupes(false);
 
-    const candidates: PatientCandidate[] = ((data ?? []) as Array<{
-      id: string;
-      hp_id?: string | null;
-      full_name?: string | null;
-      phone_normalized?: string | null;
-      sex?: string | null;
-      date_of_birth?: string | null;
-    }>).map((row) => ({
+    const candidates: PatientCandidate[] = (
+      (data ?? []) as Array<{
+        id: string;
+        hp_id?: string | null;
+        full_name?: string | null;
+        phone_normalized?: string | null;
+        sex?: string | null;
+        date_of_birth?: string | null;
+      }>
+    ).map((row) => ({
       id: row.id,
       healthpad_id: row.hp_id ?? undefined,
       full_name: row.full_name ?? undefined,
@@ -186,6 +190,10 @@ function NewPatientForm() {
 
     const hpId = generateHpId();
     const normalizedPhone = normalizePhone(phone);
+    const allergies = allergiesInput
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
 
     const { data: created, error: insertError } = await supabase
       .from("patients")
@@ -197,6 +205,8 @@ function NewPatientForm() {
         phone_normalized: normalizedPhone,
         sex,
         date_of_birth: dateOfBirth || null,
+        allergies,
+        ward_address: wardAddress.trim() || null,
         consent_given: true,
         created_by: user.id,
       })
@@ -221,6 +231,8 @@ function NewPatientForm() {
     setFullName("");
     setPhone("");
     setDateOfBirth("");
+    setAllergiesInput("");
+    setWardAddress("");
     setConsentGiven(false);
     setDuplicates([]);
     setOverrideConfirmed(false);
@@ -419,6 +431,34 @@ function NewPatientForm() {
                 setOverrideConfirmed(false);
               }}
               className="w-full h-11 px-3 rounded-lg border border-[#CBD5E1] text-sm focus:outline-none focus:border-[#006EFF]"
+            />
+          </div>
+        </div>
+
+        <div className="grid sm:grid-cols-2 gap-4">
+          <div className="space-y-1">
+            <label className="text-xs font-semibold text-[#0A1628]">
+              Known Allergies (comma-separated)
+            </label>
+            <input
+              type="text"
+              value={allergiesInput}
+              onChange={(e) => setAllergiesInput(e.target.value)}
+              placeholder="e.g. Penicillin, Sulfa"
+              className="w-full h-11 px-3.5 rounded-lg border border-[#CBD5E1] text-sm focus:outline-none focus:border-[#006EFF]"
+            />
+          </div>
+
+          <div className="space-y-1">
+            <label className="text-xs font-semibold text-[#0A1628]">
+              Ward / Street Address
+            </label>
+            <input
+              type="text"
+              value={wardAddress}
+              onChange={(e) => setWardAddress(e.target.value)}
+              placeholder="e.g. Turaki A Ward, Kaduna"
+              className="w-full h-11 px-3.5 rounded-lg border border-[#CBD5E1] text-sm focus:outline-none focus:border-[#006EFF]"
             />
           </div>
         </div>
