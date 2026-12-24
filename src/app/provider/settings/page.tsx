@@ -26,6 +26,7 @@ type StaffProfile = {
 type FacilityMeta = {
   id: string;
   facility_code: string;
+  dhis2_org_unit_uid: string | null;
   name: string;
   lga_state: string;
   shared_device: boolean;
@@ -66,6 +67,7 @@ export default function ProviderSettingsPage() {
 
   // Facility details (facility_head only)
   const [facilityName, setFacilityName] = useState("");
+  const [dhis2OrgUnitUid, setDhis2OrgUnitUid] = useState("");
   const [lgaState, setLgaState] = useState("");
   const [sharedDevice, setSharedDevice] = useState(false);
   const [savingFacility, setSavingFacility] = useState(false);
@@ -110,15 +112,17 @@ export default function ProviderSettingsPage() {
       if (prof.facility_id) {
         const { data: fac } = await supabase
           .from("facilities")
-          .select("id, facility_code, name, lga_state, shared_device")
+          .select("id, facility_code, dhis2_org_unit_uid, name, lga_state, shared_device")
           .eq("id", prof.facility_id)
           .single();
 
         if (active && fac) {
-          setFacility(fac as FacilityMeta);
-          setFacilityName(fac.name || "");
-          setLgaState(fac.lga_state || "");
-          setSharedDevice(Boolean(fac.shared_device));
+          const meta = fac as FacilityMeta;
+          setFacility(meta);
+          setFacilityName(meta.name || "");
+          setDhis2OrgUnitUid(meta.dhis2_org_unit_uid || "");
+          setLgaState(meta.lga_state || "");
+          setSharedDevice(Boolean(meta.shared_device));
         }
       }
 
@@ -278,6 +282,7 @@ export default function ProviderSettingsPage() {
 
     const trimmedName = facilityName.trim();
     const trimmedLocation = lgaState.trim();
+    const trimmedOrgUnitUid = dhis2OrgUnitUid.trim() || null;
     if (!trimmedName) {
       setFacilityMsg({ type: "err", text: "Clinic name cannot be empty." });
       return;
@@ -288,6 +293,7 @@ export default function ProviderSettingsPage() {
       .from("facilities")
       .update({
         name: trimmedName,
+        dhis2_org_unit_uid: trimmedOrgUnitUid,
         lga_state: trimmedLocation,
         shared_device: sharedDevice,
       })
@@ -304,11 +310,13 @@ export default function ProviderSettingsPage() {
         ? {
             ...prev,
             name: trimmedName,
+            dhis2_org_unit_uid: trimmedOrgUnitUid,
             lga_state: trimmedLocation,
             shared_device: sharedDevice,
           }
         : prev
     );
+    setDhis2OrgUnitUid(trimmedOrgUnitUid || "");
     setFacilityMsg({ type: "ok", text: "Clinic details saved." });
   }
 
@@ -601,22 +609,42 @@ export default function ProviderSettingsPage() {
             </div>
           </div>
 
-          <div className="space-y-1 max-w-md">
-            <label className="text-xs font-semibold text-[#0A1628]">
-              LGA / State
-            </label>
-            <input
-              type="text"
-              readOnly={!isHead}
-              value={lgaState}
-              onChange={(e) => setLgaState(e.target.value)}
-              placeholder="e.g. Oye-Ekiti, Ekiti"
-              className={`w-full h-11 px-3.5 rounded-xl border text-sm ${
-                isHead
-                  ? "border-[#CBD5E1] focus:outline-none focus:border-[#006EFF]"
-                  : "border-[#E2E8F0] bg-[#F8FAFC] text-[#475569]"
-              }`}
-            />
+          <div className="grid sm:grid-cols-2 gap-4 max-w-2xl">
+            <div className="space-y-1">
+              <label className="text-xs font-semibold text-[#0A1628]">
+                LGA / State
+              </label>
+              <input
+                type="text"
+                readOnly={!isHead}
+                value={lgaState}
+                onChange={(e) => setLgaState(e.target.value)}
+                placeholder="e.g. Oye-Ekiti, Ekiti"
+                className={`w-full h-11 px-3.5 rounded-xl border text-sm ${
+                  isHead
+                    ? "border-[#CBD5E1] focus:outline-none focus:border-[#006EFF]"
+                    : "border-[#E2E8F0] bg-[#F8FAFC] text-[#475569]"
+                }`}
+              />
+            </div>
+
+            <div className="space-y-1">
+              <label className="text-xs font-semibold text-[#0A1628]">
+                DHIS2 OrgUnit UID (optional)
+              </label>
+              <input
+                type="text"
+                readOnly={!isHead}
+                value={dhis2OrgUnitUid}
+                onChange={(e) => setDhis2OrgUnitUid(e.target.value)}
+                placeholder="e.g. DiszpKrYNg8 (defaults to Facility Code)"
+                className={`w-full h-11 px-3.5 rounded-xl border text-sm font-mono ${
+                  isHead
+                    ? "border-[#CBD5E1] focus:outline-none focus:border-[#006EFF]"
+                    : "border-[#E2E8F0] bg-[#F8FAFC] text-[#475569]"
+                }`}
+              />
+            </div>
           </div>
 
           <label
@@ -679,8 +707,8 @@ export default function ProviderSettingsPage() {
             </div>
           ) : (
             <p className="text-xs text-[#64748B]">
-              Ask your Officer-in-Charge if the clinic name, location, or shared
-              device mode needs updating.
+              Ask your Officer-in-Charge if the clinic name, location, DHIS2
+              OrgUnit UID, or shared device mode needs updating.
             </p>
           )}
         </form>
