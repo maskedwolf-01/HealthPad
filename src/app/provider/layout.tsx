@@ -331,10 +331,12 @@ export default function ProviderLayout({
     };
   }, [facility?.id, supabase]);
 
-  // 6. Realtime badge counter for Recovery Bin
+  // 6. Realtime + local-event badge counter for Recovery Bin
   useEffect(() => {
     if (!facility?.id) return;
     const refresh = () => void refreshRecoveryCount(facility.id);
+
+    window.addEventListener("healthpad:recovery-changed", refresh);
 
     const channel = supabase
       .channel(`recovery-badge-${facility.id}`)
@@ -361,6 +363,7 @@ export default function ProviderLayout({
       .subscribe();
 
     return () => {
+      window.removeEventListener("healthpad:recovery-changed", refresh);
       void supabase.removeChannel(channel);
     };
   }, [facility?.id, refreshRecoveryCount, supabase]);
