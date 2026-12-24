@@ -12,6 +12,7 @@ import {
   FloppyDisk,
   FileText,
   ShieldWarning,
+  ClipboardText,
 } from "@phosphor-icons/react";
 import { createClient } from "@/lib/supabase/client";
 import {
@@ -77,6 +78,13 @@ export default function ProviderReportsPage() {
   const [verifiedSheets, setVerifiedSheets] = useState(0);
   const [pendingSheets, setPendingSheets] = useState(0);
   const [activeSectionFilter, setActiveSectionFilter] = useState<"all" | "core">("core");
+
+  // Sections 2, 18, 19 facility-level monthly logs
+  const [stockoutFlagged, setStockoutFlagged] = useState(false);
+  const [stockoutNote, setStockoutNote] = useState("");
+  const [functionalBeds, setFunctionalBeds] = useState("");
+  const [outreachSessions, setOutreachSessions] = useState("");
+  const [savingLogs, setSavingLogs] = useState(false);
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -175,21 +183,43 @@ export default function ProviderReportsPage() {
       // 2. Facility-level monthly NHMIS logs (Sections 2, 18, 19)
       const { data: monthlyLogs } = await supabase
         .from("nhmis_facility_monthly_logs")
-        .select("indicator_key, value_numeric, value_bool")
+        .select("section_number, indicator_key, value_numeric, value_bool, notes")
         .eq("facility_id", facId)
         .eq("period", yyyymm);
 
+      let loadedStockoutFlag = false;
+      let loadedStockoutNote = "";
+      let loadedBeds = "";
+      let loadedOutreach = "";
+
       for (const log of monthlyLogs ?? []) {
         const row = log as {
+          section_number: number;
           indicator_key: string;
           value_numeric: number;
           value_bool: boolean | null;
+          notes: string | null;
         };
+
         if (counts[row.indicator_key] !== undefined) {
           counts[row.indicator_key] +=
             row.value_bool !== null ? (row.value_bool ? 1 : 0) : row.value_numeric;
         }
+
+        if (row.indicator_key === "LOG_STOCKOUT_7D") {
+          loadedStockoutFlag = Boolean(row.value_bool) || row.value_numeric > 0;
+          loadedStockoutNote = row.notes ?? "";
+        } else if (row.indicator_key === "LOG_FUNCTIONAL_BEDS") {
+          loadedBeds = String(row.value_numeric ?? "");
+        } else if (row.indicator_key === "LOG_OUTREACH_SESSIONS") {
+          loadedOutreach = String(row.value_numeric ?? "");
+        }
       }
+
+      setStockoutFlagged(loadedStockoutFlag);
+      setStockoutNote(loadedStockoutNote);
+      setFunctionalBeds(loadedBeds);
+      setOutreachSessions(loadedOutreach);
 
       // 3. Digitized register status
       const { data: extractions } = await supabase
@@ -257,6 +287,19 @@ export default function ProviderReportsPage() {
           .from("dhis2_tallies")
           .upsert(item.payload, {
             onConflict: "facility_id,period_month,indicator_code",
+          });
+        if (!err) {
+          removeQueuedMutation(item.id);
+          synced += 1;
+        } else {
+          failed += 1;
+          lastError = err.message;
+        }
+      } else if (item.table === "nhmis_facility_monthly_logs") {
+        const { error: err } = await supabase
+          .from("nhmis_facility_monthly_logs")
+          .upsert(item.payload, {
+            onConflict: "facility_id,period,indicator_key",
           });
         if (!err) {
           removeQueuedMutation(item.id);
@@ -418,7 +461,107 @@ export default function ProviderReportsPage() {
       setError(upsertErr.message);
       return;
     }
+
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (user) {
+      await supabase.from("audit_logs").insert({
+        facility_id: facilityId,
+        actor_id: user.id,
+        action: "reports.reconciliation_saved",
+        entity_type: "dhis2_tallies",
+        metadata: {
+          period: period,
+          discrepancies_count: discrepancies.length,
+        },
+      });
+    }
+
     setNotice(`Saved reconciliation for ${month}.`);
+  }
+
+  async function handleSaveFacilityLogs() {
+    if (!facilityId) return;
+    setError("");
+    setNotice("");
+    setSavingLogs(true);
+
+    const bedsNum = functionalBeds.trim() === "" ? 0 : Math.max(0, Number(functionalBeds));
+    const outreachNum =
+      outreachSessions.trim() === "" ? 0 : Math.max(0, Number(outreachSessions));
+
+    const payloads = [
+      {
+        facility_id: facilityId,
+        period,
+        section_number: 18,
+        indicator_key: "LOG_STOCKOUT_7D",
+        value_numeric: stockoutFlagged ? 1 : 0,
+        value_bool: stockoutFlagged,
+        notes: stockoutNote.trim() || null,
+      },
+      {
+        facility_id: facilityId,
+        period,
+        section_number: 2,
+        indicator_key: "LOG_FUNCTIONAL_BEDS",
+        value_numeric: Number.isNaN(bedsNum) ? 0 : bedsNum,
+        value_bool: null,
+        notes: null,
+      },
+      {
+        facility_id: facilityId,
+        period,
+        section_number: 19,
+        indicator_key: "LOG_OUTREACH_SESSIONS",
+        value_numeric: Number.isNaN(outreachNum) ? 0 : outreachNum,
+        value_bool: null,
+        notes: null,
+      },
+    ];
+
+    const isOfflineNow = typeof navigator !== "undefined" && !navigator.onLine;
+    if (!online || isOfflineNow) {
+      for (const p of payloads) enqueueMutation("nhmis_facility_monthly_logs", p);
+      setQueueCount(readOfflineQueue().length);
+      setSavingLogs(false);
+      setNotice("No internet: facility monthly logs saved offline and will upload automatically.");
+      return;
+    }
+
+    const { error: logErr } = await supabase
+      .from("nhmis_facility_monthly_logs")
+      .upsert(payloads, {
+        onConflict: "facility_id,period,indicator_key",
+      });
+
+    setSavingLogs(false);
+    if (logErr) {
+      setError(logErr.message);
+      return;
+    }
+
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (user) {
+      await supabase.from("audit_logs").insert({
+        facility_id: facilityId,
+        actor_id: user.id,
+        action: "reports.monthly_logs_saved",
+        entity_type: "nhmis_facility_monthly_logs",
+        metadata: {
+          period,
+          stockout_flagged: stockoutFlagged,
+          functional_beds: bedsNum,
+          outreach_sessions: outreachNum,
+        },
+      });
+    }
+
+    setNotice(`Saved facility monthly logs (Sections 2, 18, 19) for ${month}.`);
+    await loadPeriodData(month, false);
   }
 
   function downloadFile(filename: string, content: string, mime: string) {
@@ -497,6 +640,13 @@ export default function ProviderReportsPage() {
         verifiedSheets,
         pendingSheets,
         discrepancyAlerts: discrepancies.length,
+      },
+      facilityLogs: {
+        stockoutFlagged,
+        stockoutNote: stockoutNote.trim() || null,
+        functionalBeds: functionalBeds.trim() === "" ? null : Number(functionalBeds),
+        outreachSessions:
+          outreachSessions.trim() === "" ? null : Number(outreachSessions),
       },
       dataValues: rows.map((r) => ({
         dataElement: r.dhis2DataElement,
@@ -756,6 +906,81 @@ export default function ProviderReportsPage() {
           >
             <FileCsv className="w-4 h-4" />
             <span>DHIS2 Import CSV</span>
+          </button>
+        </div>
+      </section>
+
+      {/* Facility-Level Monthly Logs (Sections 2, 18, 19) */}
+      <section className="rounded-xl bg-white border border-[#E2E8F0] p-5 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <ClipboardText className="w-4 h-4 text-[#006EFF]" />
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-[#64748B]">
+              Facility Monthly Logs · Sections 2, 18 &amp; 19 ({period})
+            </h3>
+          </div>
+          <span className="text-[11px] text-[#64748B]">
+            Feeds Cara stock-out alerts &amp; monthly JSON
+          </span>
+        </div>
+
+        <div className="grid md:grid-cols-3 gap-4">
+          <div className="rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-3.5 space-y-2">
+            <label className="flex items-center gap-2 text-xs font-semibold text-[#0A1628]">
+              <input
+                type="checkbox"
+                checked={stockoutFlagged}
+                onChange={(e) => setStockoutFlagged(e.target.checked)}
+              />
+              <span>Stock-out ≥ 7 days (S18)</span>
+            </label>
+            <input
+              type="text"
+              value={stockoutNote}
+              onChange={(e) => setStockoutNote(e.target.value)}
+              placeholder="e.g. Penta 3 or Amoxicillin"
+              className="w-full h-8 px-2.5 rounded border border-[#CBD5E1] bg-white text-xs"
+            />
+          </div>
+
+          <div className="rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-3.5 space-y-2">
+            <label className="block text-xs font-semibold text-[#0A1628]">
+              Functional Beds (S2)
+            </label>
+            <input
+              type="number"
+              min={0}
+              value={functionalBeds}
+              onChange={(e) => setFunctionalBeds(e.target.value)}
+              placeholder="0"
+              className="w-full h-8 px-2.5 rounded border border-[#CBD5E1] bg-white font-mono text-xs"
+            />
+          </div>
+
+          <div className="rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-3.5 space-y-2">
+            <label className="block text-xs font-semibold text-[#0A1628]">
+              Outreach Sessions (S19)
+            </label>
+            <input
+              type="number"
+              min={0}
+              value={outreachSessions}
+              onChange={(e) => setOutreachSessions(e.target.value)}
+              placeholder="0"
+              className="w-full h-8 px-2.5 rounded border border-[#CBD5E1] bg-white font-mono text-xs"
+            />
+          </div>
+        </div>
+
+        <div className="flex justify-end">
+          <button
+            type="button"
+            disabled={savingLogs || loading}
+            onClick={() => void handleSaveFacilityLogs()}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#0A1628] text-white text-xs font-semibold hover:bg-[#1E293B] disabled:opacity-50"
+          >
+            <FloppyDisk className="w-4 h-4" />
+            <span>{savingLogs ? "Saving Logs..." : "Save Facility Logs"}</span>
           </button>
         </div>
       </section>
