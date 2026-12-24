@@ -12,6 +12,7 @@ import {
   ArrowRight,
   Camera,
   Stop,
+  ClockCounterClockwise,
 } from "@phosphor-icons/react";
 import { Html5Qrcode } from "html5-qrcode";
 import { createClient } from "@/lib/supabase/client";
@@ -35,12 +36,30 @@ function normalizeScannedValue(raw: string): string {
   return trimmed;
 }
 
+function buildPhoneVariants(raw: string): string[] {
+  const digits = raw.replace(/\D/g, "");
+  const variants = new Set<string>();
+  if (raw.trim()) variants.add(raw.trim());
+  if (digits) {
+    variants.add(digits);
+    if (digits.startsWith("0") && digits.length === 11) {
+      variants.add(`+234${digits.slice(1)}`);
+      variants.add(`234${digits.slice(1)}`);
+    } else if (digits.startsWith("234") && digits.length >= 13) {
+      variants.add(`+${digits}`);
+      variants.add(`0${digits.slice(3)}`);
+    }
+  }
+  return Array.from(variants);
+}
+
 export default function ProviderScanPage() {
   const router = useRouter();
   const supabase = useMemo(() => createClient(), []);
 
   const [query, setQuery] = useState("");
   const [facilityId, setFacilityId] = useState<string | null>(null);
+  const [recentPatients, setRecentPatients] = useState<PatientMatch[]>([]);
   const [searching, setSearching] = useState(false);
   const [searched, setSearched] = useState(false);
   const [error, setError] = useState("");
@@ -50,6 +69,19 @@ export default function ProviderScanPage() {
   const [scanError, setScanError] = useState("");
   const scannerRef = useRef<Html5Qrcode | null>(null);
   const handlingScanRef = useRef(false);
+
+  const loadRecentPatients = useCallback(
+    async (facId: string) => {
+      const { data } = await supabase
+        .from("patients")
+        .select("id, hp_id, full_name, phone_normalized, sex, date_of_birth")
+        .eq("facility_id", facId)
+        .order("created_at", { ascending: false })
+        .limit(6);
+      setRecentPatients((data as PatientMatch[]) ?? []);
+    },
+    [supabase]
+  );
 
   const runLookup = useCallback(
     async (rawQuery: string, autoOpenSingle = false) => {
@@ -64,13 +96,30 @@ export default function ProviderScanPage() {
       setSearching(true);
       setSearched(true);
 
-      const { data, error: dbError } = await supabase
+      const phoneVariants = buildPhoneVariants(cleaned);
+      const clauses: string[] = [
+        `hp_id.ilike.%${cleaned}%`,
+        `full_name.ilike.%${cleaned}%`,
+      ];
+
+      if (/^[0-9a-f-]{36}$/i.test(cleaned)) {
+        clauses.unshift(`id.eq.${cleaned}`);
+      }
+
+      for (const pv of phoneVariants) {
+        clauses.push(`phone_normalized.ilike.%${pv}%`);
+      }
+
+      let qBuilder = supabase
         .from("patients")
         .select("id, hp_id, full_name, phone_normalized, sex, date_of_birth")
-        .or(
-          `id.eq.${/^[0-9a-f-]{36}$/i.test(cleaned) ? cleaned : "00000000-0000-0000-0000-000000000000"},hp_id.ilike.%${cleaned}%,phone_normalized.ilike.%${cleaned}%,full_name.ilike.%${cleaned}%`
-        )
-        .limit(10);
+        .or(clauses.join(","));
+
+      if (facilityId) {
+        qBuilder = qBuilder.eq("facility_id", facilityId);
+      }
+
+      const { data, error: dbError } = await qBuilder.limit(10);
 
       setSearching(false);
 
@@ -91,10 +140,10 @@ export default function ProviderScanPage() {
         router.push(`/provider/patients/${rows[0].id}`);
       }
     },
-    [router, supabase]
+    [facilityId, router, supabase]
   );
 
-  // Load facility_id once for scoped Realtime subscriptions
+  // Load facility_id + recent folders once
   useEffect(() => {
     let active = true;
 
@@ -112,18 +161,22 @@ export default function ProviderScanPage() {
 
       const facId =
         (profile as { facility_id?: string | null } | null)?.facility_id ?? null;
-      if (active) setFacilityId(facId);
+      if (!active) return;
+      setFacilityId(facId);
+      if (facId) {
+        await loadRecentPatients(facId);
+      }
     }
 
     void loadFacility();
     return () => {
       active = false;
     };
-  }, [supabase]);
+  }, [loadRecentPatients, supabase]);
 
-  // Realtime sync: refresh active lookup results when patients change in the clinic
+  // Realtime sync: refresh recent folders & active lookup results
   useEffect(() => {
-    if (!facilityId || !searched || !query.trim()) return;
+    if (!facilityId) return;
 
     const channel = supabase
       .channel(`scan-patients-${facilityId}`)
@@ -136,7 +189,10 @@ export default function ProviderScanPage() {
           filter: `facility_id=eq.${facilityId}`,
         },
         () => {
-          void runLookup(query, false);
+          void loadRecentPatients(facilityId);
+          if (searched && query.trim()) {
+            void runLookup(query, false);
+          }
         }
       )
       .subscribe();
@@ -144,7 +200,7 @@ export default function ProviderScanPage() {
     return () => {
       void supabase.removeChannel(channel);
     };
-  }, [facilityId, query, runLookup, searched, supabase]);
+  }, [facilityId, loadRecentPatients, query, runLookup, searched, supabase]);
 
   async function handleLookup(e: React.FormEvent) {
     e.preventDefault();
@@ -250,7 +306,7 @@ export default function ProviderScanPage() {
                 type="text"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="HP-2049-NG, 080..., or patient name"
+                placeholder="HP-204910-NG, 080..., or patient name"
                 className="w-full h-11 pl-10 pr-3.5 rounded-lg border border-[#CBD5E1] text-sm focus:outline-none focus:border-[#006EFF]"
               />
             </div>
@@ -316,6 +372,34 @@ export default function ProviderScanPage() {
                   ))}
                 </div>
               )}
+            </div>
+          )}
+
+          {!searched && recentPatients.length > 0 && (
+            <div className="pt-3 border-t border-[#E2E8F0] space-y-2">
+              <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
+                <ClockCounterClockwise className="w-3.5 h-3.5" />
+                <span>Recent Clinic Folders</span>
+              </div>
+              <div className="grid sm:grid-cols-2 gap-2">
+                {recentPatients.map((p) => (
+                  <Link
+                    key={p.id}
+                    href={`/provider/patients/${p.id}`}
+                    className="p-2.5 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] hover:bg-[#EFF6FF] hover:border-[#BFDBFE] transition-colors flex items-center justify-between gap-2"
+                  >
+                    <div className="min-w-0">
+                      <p className="text-xs font-semibold text-[#0A1628] truncate">
+                        {p.full_name || "Unnamed Patient"}
+                      </p>
+                      <p className="text-[10px] font-mono text-[#64748B] truncate">
+                        {p.hp_id || p.id}
+                      </p>
+                    </div>
+                    <ArrowRight className="w-3.5 h-3.5 text-[#94A3B8] shrink-0" />
+                  </Link>
+                ))}
+              </div>
             </div>
           )}
         </form>
