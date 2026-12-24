@@ -1,9 +1,10 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
   MagnifyingGlass,
+  Folder,
   FolderOpen,
   FolderPlus,
   FileText,
@@ -12,6 +13,10 @@ import {
   Scan,
   User,
   ArrowRight,
+  ArrowLeft,
+  ArrowSquareOut,
+  UploadSimple,
+  Trash,
   X,
 } from "@phosphor-icons/react";
 import { createClient } from "@/lib/supabase/client";
@@ -26,9 +31,10 @@ type SavedRecord = {
   id: string;
   register_type: string;
   source_file_name: string;
-  status: "pending_review" | "verified" | "rejected";
+  status: "pending_review" | "verified" | "rejected" | "raw_archive";
   flagged_count: number;
   extracted_rows: ExtractedRow[] | null;
+  image_url?: string | null;
   created_at: string;
   patient_id: string | null;
   folder_id: string | null;
@@ -64,14 +70,19 @@ const REGISTER_TYPES = [
   "MORT",
 ];
 
+const STORAGE_BUCKET = "register-scans";
+
 export default function ProviderRecordsLibraryPage() {
   const supabase = useMemo(() => createClient(), []);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+
   const [facilityId, setFacilityId] = useState<string | null>(null);
+  const [userId, setUserId] = useState<string | null>(null);
   const [records, setRecords] = useState<SavedRecord[]>([]);
   const [folders, setFolders] = useState<ClinicFolder[]>([]);
   const [loading, setLoading] = useState(true);
 
-  const [viewMode, setViewMode] = useState<"all" | "patients" | "folders">("all");
+  const [viewMode, setViewMode] = useState<"all" | "patients" | "folders">("folders");
   const [activeFolderId, setActiveFolderId] = useState<string | null>(null);
   const [activePatientId, setActivePatientId] = useState<string | null>(null);
 
@@ -86,6 +97,12 @@ export default function ProviderRecordsLibraryPage() {
   const [newFolderDesc, setNewFolderDesc] = useState("");
   const [creatingFolder, setCreatingFolder] = useState(false);
 
+  // Direct raw upload UI
+  const [uploading, setUploading] = useState(false);
+  const [uploadCategory, setUploadCategory] = useState("LAB");
+  const [notice, setNotice] = useState("");
+  const [error, setError] = useState("");
+
   const loadData = useCallback(
     async (facId: string, showSpinner = false) => {
       if (showSpinner) setLoading(true);
@@ -94,14 +111,16 @@ export default function ProviderRecordsLibraryPage() {
         supabase
           .from("register_extractions")
           .select(
-            "id, register_type, source_file_name, status, flagged_count, extracted_rows, created_at, patient_id, folder_id, patients(full_name, hp_id, phone_normalized)"
+            "id, register_type, source_file_name, status, flagged_count, extracted_rows, image_url, created_at, patient_id, folder_id, patients(full_name, hp_id, phone_normalized)"
           )
           .eq("facility_id", facId)
+          .is("deleted_at", null)
           .order("created_at", { ascending: false }),
         supabase
           .from("clinic_folders")
           .select("id, name, description, created_at")
           .eq("facility_id", facId)
+          .is("deleted_at", null)
           .order("name", { ascending: true }),
       ]);
 
@@ -129,6 +148,7 @@ export default function ProviderRecordsLibraryPage() {
         setLoading(false);
         return;
       }
+      setUserId(user.id);
 
       const { data: profile } = await supabase
         .from("profiles")
@@ -190,25 +210,28 @@ export default function ProviderRecordsLibraryPage() {
     e.preventDefault();
     if (!facilityId || !newFolderName.trim()) return;
     setCreatingFolder(true);
+    setError("");
+    setNotice("");
 
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-
-    const { error } = await supabase.from("clinic_folders").insert({
+    const { error: createErr } = await supabase.from("clinic_folders").insert({
       facility_id: facilityId,
       name: newFolderName.trim(),
       description: newFolderDesc.trim() || null,
-      created_by: user?.id ?? null,
+      created_by: userId ?? null,
     });
 
     setCreatingFolder(false);
-    if (!error) {
-      setNewFolderName("");
-      setNewFolderDesc("");
-      setShowNewFolder(false);
-      await loadData(facilityId, false);
+    if (createErr) {
+      setError(createErr.message);
+      return;
     }
+
+    setNewFolderName("");
+    setNewFolderDesc("");
+    setShowNewFolder(false);
+    setViewMode("folders");
+    setNotice("Folder created.");
+    await loadData(facilityId, false);
   }
 
   async function handleMoveToFolder(recordId: string, folderId: string | null) {
@@ -227,15 +250,122 @@ export default function ProviderRecordsLibraryPage() {
     );
   }
 
+  async function handleSoftDeleteFolder(folder: ClinicFolder) {
+    if (!facilityId) return;
+    const confirmed = window.confirm(
+      `Move folder "${folder.name}" to the Recovery Bin?\n\nIt will be kept for 7 days and then permanently deleted.`
+    );
+    if (!confirmed) return;
+
+    setError("");
+    setNotice("");
+
+    const { error: delErr } = await supabase
+      .from("clinic_folders")
+      .update({
+        deleted_at: new Date().toISOString(),
+        deleted_by: userId ?? null,
+      })
+      .eq("id", folder.id)
+      .eq("facility_id", facilityId);
+
+    if (delErr) {
+      setError(delErr.message);
+      return;
+    }
+
+    if (activeFolderId === folder.id) setActiveFolderId(null);
+    setNotice(`Moved "${folder.name}" to Recovery Bin (kept for 7 days).`);
+    await loadData(facilityId, false);
+  }
+
+  async function handleSoftDeleteRecord(rec: SavedRecord) {
+    if (!facilityId) return;
+    const confirmed = window.confirm(
+      `Move "${rec.source_file_name || "this file"}" to the Recovery Bin?\n\nIt will be kept for 7 days and then permanently deleted.`
+    );
+    if (!confirmed) return;
+
+    setError("");
+    setNotice("");
+
+    const { error: delErr } = await supabase
+      .from("register_extractions")
+      .update({
+        deleted_at: new Date().toISOString(),
+        deleted_by: userId ?? null,
+      })
+      .eq("id", rec.id)
+      .eq("facility_id", facilityId);
+
+    if (delErr) {
+      setError(delErr.message);
+      return;
+    }
+
+    if (selected?.id === rec.id) setSelected(null);
+    setNotice(
+      `Moved "${rec.source_file_name || "file"}" to Recovery Bin (kept for 7 days).`
+    );
+    await loadData(facilityId, false);
+  }
+
+  async function handleDirectUpload(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file || !facilityId) return;
+
+    setUploading(true);
+    setError("");
+    setNotice("");
+
+    const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+    const path = `${facilityId}/raw/${Date.now()}-${safeName}`;
+
+    const { error: uploadErr } = await supabase.storage
+      .from(STORAGE_BUCKET)
+      .upload(path, file, { upsert: false });
+
+    if (uploadErr) {
+      setUploading(false);
+      setError(`Upload failed: ${uploadErr.message}`);
+      return;
+    }
+
+    const { data: pub } = supabase.storage.from(STORAGE_BUCKET).getPublicUrl(path);
+
+    const { error: insertErr } = await supabase.from("register_extractions").insert({
+      facility_id: facilityId,
+      folder_id: viewMode === "folders" ? activeFolderId : null,
+      patient_id: viewMode === "patients" ? activePatientId : null,
+      register_type: uploadCategory,
+      source_file_name: file.name,
+      status: "raw_archive",
+      flagged_count: 0,
+      extracted_rows: [],
+      image_url: pub.publicUrl,
+      created_by: userId ?? null,
+    });
+
+    setUploading(false);
+    if (insertErr) {
+      setError(`File uploaded, but record could not be saved: ${insertErr.message}`);
+      return;
+    }
+
+    setNotice(`Uploaded "${file.name}" directly without AI rewriting.`);
+    await loadData(facilityId, false);
+  }
+
+  const activeFolder = useMemo(
+    () => folders.find((f) => f.id === activeFolderId) ?? null,
+    [activeFolderId, folders]
+  );
+
   const patientFolders = useMemo(() => {
     const map = new Map<
       string,
-      {
-        id: string;
-        name: string;
-        hp_id: string;
-        count: number;
-      }
+      { id: string; name: string; hp_id: string; count: number }
     >();
     for (const r of records) {
       if (!r.patient_id || !r.patients) continue;
@@ -254,36 +384,61 @@ export default function ProviderRecordsLibraryPage() {
     return Array.from(map.values()).sort((a, b) => a.name.localeCompare(b.name));
   }, [records]);
 
-  const filtered = records.filter((rec) => {
-    if (viewMode === "folders" && activeFolderId && rec.folder_id !== activeFolderId) {
-      return false;
-    }
-    if (viewMode === "patients" && activePatientId && rec.patient_id !== activePatientId) {
-      return false;
-    }
-    if (typeFilter !== "ALL" && rec.register_type !== typeFilter) return false;
-    if (statusFilter !== "ALL" && rec.status !== statusFilter) return false;
+  const q = search.trim().toLowerCase();
 
-    const q = search.trim().toLowerCase();
-    if (!q) return true;
-
-    const inFile = (rec.source_file_name || "").toLowerCase().includes(q);
-    const inPatient =
-      (rec.patients?.full_name || "").toLowerCase().includes(q) ||
-      (rec.patients?.hp_id || "").toLowerCase().includes(q) ||
-      (rec.patients?.phone_normalized || "").toLowerCase().includes(q);
-    const inRows = (rec.extracted_rows ?? []).some(
-      (r) =>
-        (r.patient_name || "").toLowerCase().includes(q) ||
-        (r.healthpad_id || "").toLowerCase().includes(q) ||
-        (r.summary || "").toLowerCase().includes(q)
+  // Live filter across clinic folder names & descriptions
+  const matchingFolders = useMemo(() => {
+    if (!q) return folders;
+    return folders.filter(
+      (f) =>
+        f.name.toLowerCase().includes(q) ||
+        (f.description || "").toLowerCase().includes(q)
     );
+  }, [folders, q]);
 
-    return inFile || inPatient || inRows;
-  });
+  const filtered = useMemo(() => {
+    return records.filter((rec) => {
+      if (viewMode === "folders" && activeFolderId && rec.folder_id !== activeFolderId) {
+        return false;
+      }
+      if (viewMode === "patients" && activePatientId && rec.patient_id !== activePatientId) {
+        return false;
+      }
+      if (typeFilter !== "ALL" && rec.register_type !== typeFilter) return false;
+      if (statusFilter !== "ALL" && rec.status !== statusFilter) return false;
+
+      if (!q) return true;
+
+      const folderObj = folders.find((f) => f.id === rec.folder_id);
+      const inFolder =
+        (folderObj?.name || "").toLowerCase().includes(q) ||
+        (folderObj?.description || "").toLowerCase().includes(q);
+      const inFile = (rec.source_file_name || "").toLowerCase().includes(q);
+      const inPatient =
+        (rec.patients?.full_name || "").toLowerCase().includes(q) ||
+        (rec.patients?.hp_id || "").toLowerCase().includes(q) ||
+        (rec.patients?.phone_normalized || "").toLowerCase().includes(q);
+      const inRows = (rec.extracted_rows ?? []).some(
+        (r) =>
+          (r.patient_name || "").toLowerCase().includes(q) ||
+          (r.healthpad_id || "").toLowerCase().includes(q) ||
+          (r.summary || "").toLowerCase().includes(q)
+      );
+
+      return inFolder || inFile || inPatient || inRows;
+    });
+  }, [activeFolderId, activePatientId, folders, q, records, statusFilter, typeFilter, viewMode]);
 
   return (
     <div className="space-y-6">
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept="image/*,.pdf,.doc,.docx,.csv,.xlsx"
+        onChange={(e) => void handleDirectUpload(e)}
+        className="hidden"
+      />
+
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="text-xl font-semibold tracking-tight text-[#0A1628]">
@@ -294,7 +449,7 @@ export default function ProviderRecordsLibraryPage() {
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={() => setShowNewFolder((v) => !v)}
@@ -304,15 +459,55 @@ export default function ProviderRecordsLibraryPage() {
             <span>New Folder</span>
           </button>
 
+          <select
+            value={uploadCategory}
+            onChange={(e) => setUploadCategory(e.target.value)}
+            aria-label="Category for direct upload"
+            className="h-9 px-2.5 rounded-lg border border-[#CBD5E1] bg-white text-xs text-[#0A1628]"
+          >
+            {REGISTER_TYPES.map((t) => (
+              <option key={t} value={t}>
+                {t}
+              </option>
+            ))}
+          </select>
+
+          <button
+            type="button"
+            disabled={uploading || !facilityId}
+            onClick={() => fileInputRef.current?.click()}
+            className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg bg-[#0A1628] text-white text-xs font-semibold hover:bg-[#1E293B] disabled:opacity-50"
+          >
+            <UploadSimple className="w-4 h-4" />
+            <span>{uploading ? "Uploading..." : "Upload File"}</span>
+          </button>
+
           <Link
             href="/provider/digitize"
             className="inline-flex items-center gap-2 h-9 px-3.5 rounded-lg bg-[#006EFF] text-white text-xs font-semibold hover:bg-[#0058CC]"
           >
             <Scan className="w-4 h-4" />
-            <span>Upload New Photo</span>
+            <span>AI Digitize</span>
           </Link>
         </div>
       </div>
+
+      {error && (
+        <div className="p-3 rounded-lg bg-red-50 border border-red-200 text-xs text-red-700">
+          {error}
+        </div>
+      )}
+      {notice && (
+        <div className="p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-xs text-emerald-800 flex items-center justify-between gap-2">
+          <span>{notice}</span>
+          <Link
+            href="/provider/recovery"
+            className="font-semibold underline whitespace-nowrap"
+          >
+            View Recovery Bin
+          </Link>
+        </div>
+      )}
 
       {/* Inline New Folder Form */}
       {showNewFolder && (
@@ -329,19 +524,19 @@ export default function ProviderRecordsLibraryPage() {
               required
               value={newFolderName}
               onChange={(e) => setNewFolderName(e.target.value)}
-              placeholder="e.g. 2026 LGA Monthly Audits"
+              placeholder="e.g. Laboratory Results"
               className="w-full h-9 px-3 rounded-lg border border-[#CBD5E1] bg-white text-xs"
             />
           </div>
-          <div className="flex-1 min-w-[180px] space-y-1">
+          <div className="flex-1 min-w-[200px] space-y-1">
             <label className="text-[11px] font-semibold text-[#0A1628]">
-              Description (optional)
+              Description (visible on folder card)
             </label>
             <input
               type="text"
               value={newFolderDesc}
               onChange={(e) => setNewFolderDesc(e.target.value)}
-              placeholder="Short note about what goes here"
+              placeholder="Short note so other staff know what belongs here"
               className="w-full h-9 px-3 rounded-lg border border-[#CBD5E1] bg-white text-xs"
             />
           </div>
@@ -393,42 +588,146 @@ export default function ProviderRecordsLibraryPage() {
         </div>
       </div>
 
-      {/* Folder / Patient Chips */}
-      {viewMode === "folders" && (
-        <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            onClick={() => setActiveFolderId(null)}
-            className={`px-3 py-1.5 rounded-lg text-xs font-semibold border ${
-              activeFolderId === null
-                ? "bg-[#EFF6FF] border-[#006EFF] text-[#006EFF]"
-                : "bg-white border-[#E2E8F0] text-[#475569]"
-            }`}
-          >
-            All Folders
-          </button>
-          {folders.map((f) => {
+      {/* Filters */}
+      <div className="flex flex-wrap gap-2.5">
+        <div className="relative flex-1 min-w-[220px]">
+          <MagnifyingGlass className="w-4 h-4 text-[#64748B] absolute left-3 top-1/2 -translate-y-1/2" />
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search folders, descriptions, patient name, phone, HP-XXXX-NG, or file..."
+            className="w-full h-10 pl-9 pr-3 rounded-lg border border-[#CBD5E1] bg-white text-xs focus:outline-none focus:border-[#006EFF]"
+          />
+        </div>
+
+        <select
+          value={typeFilter}
+          onChange={(e) => setTypeFilter(e.target.value)}
+          className="h-10 px-3 rounded-lg border border-[#CBD5E1] bg-white text-xs"
+        >
+          <option value="ALL">All Types</option>
+          {REGISTER_TYPES.map((t) => (
+            <option key={t} value={t}>
+              {t}
+            </option>
+          ))}
+        </select>
+
+        <select
+          value={statusFilter}
+          onChange={(e) => setStatusFilter(e.target.value)}
+          className="h-10 px-3 rounded-lg border border-[#CBD5E1] bg-white text-xs"
+        >
+          <option value="ALL">All Status</option>
+          <option value="raw_archive">Original File (No AI)</option>
+          <option value="verified">Checked</option>
+          <option value="pending_review">Waiting for Review</option>
+        </select>
+      </div>
+
+      {/* Explorer Grid for Clinic Folders (with visible description & delete) */}
+      {viewMode === "folders" && !activeFolder && (
+        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          {matchingFolders.map((f) => {
             const count = records.filter((r) => r.folder_id === f.id).length;
             return (
-              <button
+              <div
                 key={f.id}
-                type="button"
                 onClick={() => setActiveFolderId(f.id)}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border ${
-                  activeFolderId === f.id
-                    ? "bg-[#EFF6FF] border-[#006EFF] text-[#006EFF]"
-                    : "bg-white border-[#E2E8F0] text-[#0A1628]"
-                }`}
+                role="button"
+                tabIndex={0}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    setActiveFolderId(f.id);
+                  }
+                }}
+                className="cursor-pointer text-left rounded-xl border border-[#E2E8F0] bg-white hover:border-[#006EFF] hover:shadow-sm transition-all p-4 space-y-2 group"
               >
-                <FolderOpen className="w-3.5 h-3.5" />
-                <span>{f.name}</span>
-                <span className="text-[10px] text-[#64748B]">({count})</span>
-              </button>
+                <div className="flex items-start justify-between gap-2">
+                  <Folder
+                    weight="duotone"
+                    className="w-11 h-11 text-amber-500 shrink-0 group-hover:scale-105 transition-transform"
+                  />
+                  <div className="flex items-center gap-1.5">
+                    <span className="px-2 py-0.5 rounded-full bg-[#F1F5F9] text-[10px] font-semibold text-[#475569]">
+                      {count} {count === 1 ? "file" : "files"}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        void handleSoftDeleteFolder(f);
+                      }}
+                      title="Move folder to Recovery Bin"
+                      aria-label={`Delete folder ${f.name}`}
+                      className="p-1 rounded-md text-[#94A3B8] hover:text-red-600 hover:bg-red-50 transition-colors"
+                    >
+                      <Trash className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+                <div>
+                  <p className="text-sm font-bold text-[#0A1628] group-hover:text-[#006EFF]">
+                    {f.name}
+                  </p>
+                  <p className="text-xs text-[#475569] mt-0.5 line-clamp-2">
+                    {f.description || "No description provided."}
+                  </p>
+                </div>
+              </div>
             );
           })}
         </div>
       )}
 
+      {/* Open Folder Header + Direct Upload & Delete */}
+      {viewMode === "folders" && activeFolder && (
+        <div className="rounded-xl border border-[#E2E8F0] bg-white p-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="space-y-1">
+            <button
+              type="button"
+              onClick={() => setActiveFolderId(null)}
+              className="inline-flex items-center gap-1 text-xs font-semibold text-[#006EFF] hover:underline"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              <span>All Clinic Folders</span>
+            </button>
+            <div className="flex items-center gap-2">
+              <Folder weight="duotone" className="w-6 h-6 text-amber-500" />
+              <h3 className="text-base font-bold text-[#0A1628]">
+                {activeFolder.name}
+              </h3>
+            </div>
+            <p className="text-xs text-[#475569]">
+              {activeFolder.description || "No description provided for this folder."}
+            </p>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => void handleSoftDeleteFolder(activeFolder)}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-red-200 bg-red-50 text-red-700 text-xs font-semibold hover:bg-red-100"
+            >
+              <Trash className="w-4 h-4" />
+              <span>Delete Folder</span>
+            </button>
+            <button
+              type="button"
+              disabled={uploading}
+              onClick={() => fileInputRef.current?.click()}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#0A1628] text-white text-xs font-semibold hover:bg-[#1E293B]"
+            >
+              <UploadSimple className="w-4 h-4" />
+              <span>Upload Into Folder</span>
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Patient Folder Chips */}
       {viewMode === "patients" && (
         <div className="flex flex-wrap gap-2">
           <button
@@ -463,57 +762,31 @@ export default function ProviderRecordsLibraryPage() {
         </div>
       )}
 
-      {/* Filters */}
-      <div className="flex flex-wrap gap-2.5">
-        <div className="relative flex-1 min-w-[220px]">
-          <MagnifyingGlass className="w-4 h-4 text-[#64748B] absolute left-3 top-1/2 -translate-y-1/2" />
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search by patient name, phone, HP-XXXX-NG, or file name..."
-            className="w-full h-10 pl-9 pr-3 rounded-lg border border-[#CBD5E1] bg-white text-xs focus:outline-none focus:border-[#006EFF]"
-          />
-        </div>
-
-        <select
-          value={typeFilter}
-          onChange={(e) => setTypeFilter(e.target.value)}
-          className="h-10 px-3 rounded-lg border border-[#CBD5E1] bg-white text-xs"
-        >
-          <option value="ALL">All Types</option>
-          {REGISTER_TYPES.map((t) => (
-            <option key={t} value={t}>
-              {t}
-            </option>
-          ))}
-        </select>
-
-        <select
-          value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value)}
-          className="h-10 px-3 rounded-lg border border-[#CBD5E1] bg-white text-xs"
-        >
-          <option value="ALL">All Status</option>
-          <option value="verified">Checked</option>
-          <option value="pending_review">Waiting for Review</option>
-        </select>
-      </div>
-
       {/* List + Preview */}
       {loading ? (
         <div className="rounded-xl border border-[#E2E8F0] bg-white p-10 text-center text-xs text-[#64748B]">
           Loading saved records...
         </div>
-      ) : filtered.length === 0 ? (
+      ) : viewMode === "folders" && !activeFolder && matchingFolders.length === 0 ? (
+        <div className="rounded-xl border border-[#E2E8F0] bg-white p-10 text-center space-y-2">
+          <FolderOpen className="w-8 h-8 text-[#94A3B8] mx-auto" />
+          <p className="text-sm font-semibold text-[#0A1628]">
+            No folders match &quot;{search}&quot;
+          </p>
+          <p className="text-xs text-[#64748B]">
+            Try clearing your search or click New Folder to create one.
+          </p>
+        </div>
+      ) : (viewMode !== "folders" || Boolean(activeFolder)) && filtered.length === 0 ? (
         <div className="rounded-xl border border-[#E2E8F0] bg-white p-10 text-center space-y-2">
           <FolderOpen className="w-8 h-8 text-[#94A3B8] mx-auto" />
           <p className="text-sm font-semibold text-[#0A1628]">No records found</p>
           <p className="text-xs text-[#64748B]">
-            Try clearing your filter or upload a photo on the AI Digitization page.
+            Click <strong>Upload File</strong> to store an original document here, or use{" "}
+            <strong>AI Digitize</strong> for structured extraction.
           </p>
         </div>
-      ) : (
+      ) : viewMode !== "folders" || Boolean(activeFolder) ? (
         <div className="grid lg:grid-cols-12 gap-4">
           <div className="lg:col-span-5 rounded-xl border border-[#E2E8F0] bg-white divide-y divide-[#E2E8F0] max-h-[540px] overflow-y-auto">
             {filtered.map((rec) => {
@@ -536,13 +809,17 @@ export default function ProviderRecordsLibraryPage() {
                       className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold ${
                         rec.status === "verified"
                           ? "bg-emerald-50 text-emerald-700"
-                          : "bg-amber-50 text-amber-800"
+                          : rec.status === "raw_archive"
+                            ? "bg-slate-100 text-slate-700"
+                            : "bg-amber-50 text-amber-800"
                       }`}
                     >
                       {rec.status === "verified" ? (
                         <>
                           <CheckCircle className="w-3 h-3" /> Checked
                         </>
+                      ) : rec.status === "raw_archive" ? (
+                        <>Original File</>
                       ) : (
                         <>
                           <Clock className="w-3 h-3" /> Waiting
@@ -562,7 +839,9 @@ export default function ProviderRecordsLibraryPage() {
                     </p>
                   ) : (
                     <p className="text-[11px] text-[#64748B] mt-1">
-                      Clinic register · {(rec.extracted_rows ?? []).length} rows
+                      {rec.status === "raw_archive"
+                        ? "Archived original (no AI)"
+                        : `Clinic register · ${(rec.extracted_rows ?? []).length} rows`}
                     </p>
                   )}
 
@@ -616,6 +895,27 @@ export default function ProviderRecordsLibraryPage() {
                       ))}
                     </select>
 
+                    {selected.image_url && (
+                      <a
+                        href={selected.image_url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#0A1628] text-white text-[11px] font-semibold hover:bg-[#1E293B]"
+                      >
+                        <span>Open File</span>
+                        <ArrowSquareOut className="w-3 h-3" />
+                      </a>
+                    )}
+
+                    <button
+                      type="button"
+                      onClick={() => void handleSoftDeleteRecord(selected)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-red-200 bg-red-50 text-red-700 text-[11px] font-semibold hover:bg-red-100"
+                    >
+                      <Trash className="w-3.5 h-3.5" />
+                      <span>Delete</span>
+                    </button>
+
                     {selected.patients && selected.patient_id && (
                       <Link
                         href={`/provider/patients/${selected.patient_id}`}
@@ -633,7 +933,9 @@ export default function ProviderRecordsLibraryPage() {
                 <div className="space-y-2 max-h-[420px] overflow-y-auto pr-1">
                   {(selected.extracted_rows ?? []).length === 0 ? (
                     <p className="text-xs text-[#64748B]">
-                      No extracted rows saved on this sheet.
+                      {selected.status === "raw_archive"
+                        ? "This file was uploaded as an untouched original without AI extraction."
+                        : "No extracted rows saved on this sheet."}
                     </p>
                   ) : (
                     (selected.extracted_rows ?? []).map((row, idx) => (
@@ -664,7 +966,7 @@ export default function ProviderRecordsLibraryPage() {
             )}
           </div>
         </div>
-      )}
+      ) : null}
     </div>
   );
 }
