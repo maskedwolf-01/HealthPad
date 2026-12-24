@@ -107,8 +107,9 @@ export default function ProviderRecordsLibraryPage() {
   const [pendingDelete, setPendingDelete] = useState<PendingDelete>(null);
   const [deleting, setDeleting] = useState(false);
 
-  // Direct raw upload UI
+  // Direct raw upload & signed open UI
   const [uploading, setUploading] = useState(false);
+  const [openingFile, setOpeningFile] = useState(false);
   const [uploadCategory, setUploadCategory] = useState("LAB");
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
@@ -338,8 +339,6 @@ export default function ProviderRecordsLibraryPage() {
       return;
     }
 
-    const { data: pub } = supabase.storage.from(STORAGE_BUCKET).getPublicUrl(path);
-
     const { error: insertErr } = await supabase.from("register_extractions").insert({
       facility_id: facilityId,
       folder_id: viewMode === "folders" ? activeFolderId : null,
@@ -349,7 +348,7 @@ export default function ProviderRecordsLibraryPage() {
       status: "raw_archive",
       flagged_count: 0,
       extracted_rows: [],
-      image_url: pub.publicUrl,
+      image_url: path,
       created_by: userId ?? null,
     });
 
@@ -359,8 +358,29 @@ export default function ProviderRecordsLibraryPage() {
       return;
     }
 
-    setNotice(`Uploaded "${file.name}" directly without AI rewriting.`);
+    setNotice(`Uploaded "${file.name}" directly to private clinic storage without AI rewriting.`);
     await loadData(facilityId, false);
+  }
+
+  async function handleOpenFile(storedValue: string) {
+    setError("");
+    if (/^https?:\/\//i.test(storedValue)) {
+      window.open(storedValue, "_blank", "noopener,noreferrer");
+      return;
+    }
+
+    setOpeningFile(true);
+    const { data, error: signErr } = await supabase.storage
+      .from(STORAGE_BUCKET)
+      .createSignedUrl(storedValue, 300);
+    setOpeningFile(false);
+
+    if (signErr || !data?.signedUrl) {
+      setError(signErr?.message || "Could not generate a secure file link.");
+      return;
+    }
+
+    window.open(data.signedUrl, "_blank", "noopener,noreferrer");
   }
 
   const activeFolder = useMemo(
@@ -911,15 +931,15 @@ export default function ProviderRecordsLibraryPage() {
                     </select>
 
                     {selected.image_url && (
-                      <a
-                        href={selected.image_url}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#0A1628] text-white text-[11px] font-semibold hover:bg-[#1E293B]"
+                      <button
+                        type="button"
+                        disabled={openingFile}
+                        onClick={() => void handleOpenFile(selected.image_url!)}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#0A1628] text-white text-[11px] font-semibold hover:bg-[#1E293B] disabled:opacity-50"
                       >
-                        <span>Open File</span>
+                        <span>{openingFile ? "Opening..." : "Open File"}</span>
                         <ArrowSquareOut className="w-3 h-3" />
-                      </a>
+                      </button>
                     )}
 
                     <button
