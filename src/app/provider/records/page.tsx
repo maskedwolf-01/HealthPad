@@ -20,6 +20,7 @@ import {
   X,
 } from "@phosphor-icons/react";
 import { createClient } from "@/lib/supabase/client";
+import ConfirmDialog from "@/components/ui/ConfirmDialog";
 
 type ExtractedRow = {
   patient_name: string;
@@ -51,6 +52,11 @@ type ClinicFolder = {
   description: string | null;
   created_at: string;
 };
+
+type PendingDelete =
+  | { kind: "folder"; folder: ClinicFolder }
+  | { kind: "record"; record: SavedRecord }
+  | null;
 
 const REGISTER_TYPES = [
   "OPD",
@@ -96,6 +102,10 @@ export default function ProviderRecordsLibraryPage() {
   const [newFolderName, setNewFolderName] = useState("");
   const [newFolderDesc, setNewFolderDesc] = useState("");
   const [creatingFolder, setCreatingFolder] = useState(false);
+
+  // Custom delete confirmation modal state
+  const [pendingDelete, setPendingDelete] = useState<PendingDelete>(null);
+  const [deleting, setDeleting] = useState(false);
 
   // Direct raw upload UI
   const [uploading, setUploading] = useState(false);
@@ -250,62 +260,58 @@ export default function ProviderRecordsLibraryPage() {
     );
   }
 
-  async function handleSoftDeleteFolder(folder: ClinicFolder) {
-    if (!facilityId) return;
-    const confirmed = window.confirm(
-      `Move folder "${folder.name}" to the Recovery Bin?\n\nIt will be kept for 7 days and then permanently deleted.`
-    );
-    if (!confirmed) return;
-
+  async function handleConfirmDelete() {
+    if (!facilityId || !pendingDelete) return;
+    setDeleting(true);
     setError("");
     setNotice("");
 
-    const { error: delErr } = await supabase
-      .from("clinic_folders")
-      .update({
-        deleted_at: new Date().toISOString(),
-        deleted_by: userId ?? null,
-      })
-      .eq("id", folder.id)
-      .eq("facility_id", facilityId);
+    if (pendingDelete.kind === "folder") {
+      const { folder } = pendingDelete;
+      const { error: delErr } = await supabase
+        .from("clinic_folders")
+        .update({
+          deleted_at: new Date().toISOString(),
+          deleted_by: userId ?? null,
+        })
+        .eq("id", folder.id)
+        .eq("facility_id", facilityId);
 
-    if (delErr) {
-      setError(delErr.message);
+      setDeleting(false);
+      setPendingDelete(null);
+
+      if (delErr) {
+        setError(delErr.message);
+        return;
+      }
+
+      if (activeFolderId === folder.id) setActiveFolderId(null);
+      setNotice(`Moved "${folder.name}" to Recovery Bin (kept for 7 days).`);
+      await loadData(facilityId, false);
       return;
     }
 
-    if (activeFolderId === folder.id) setActiveFolderId(null);
-    setNotice(`Moved "${folder.name}" to Recovery Bin (kept for 7 days).`);
-    await loadData(facilityId, false);
-  }
-
-  async function handleSoftDeleteRecord(rec: SavedRecord) {
-    if (!facilityId) return;
-    const confirmed = window.confirm(
-      `Move "${rec.source_file_name || "this file"}" to the Recovery Bin?\n\nIt will be kept for 7 days and then permanently deleted.`
-    );
-    if (!confirmed) return;
-
-    setError("");
-    setNotice("");
-
+    const { record } = pendingDelete;
     const { error: delErr } = await supabase
       .from("register_extractions")
       .update({
         deleted_at: new Date().toISOString(),
         deleted_by: userId ?? null,
       })
-      .eq("id", rec.id)
+      .eq("id", record.id)
       .eq("facility_id", facilityId);
+
+    setDeleting(false);
+    setPendingDelete(null);
 
     if (delErr) {
       setError(delErr.message);
       return;
     }
 
-    if (selected?.id === rec.id) setSelected(null);
+    if (selected?.id === record.id) setSelected(null);
     setNotice(
-      `Moved "${rec.source_file_name || "file"}" to Recovery Bin (kept for 7 days).`
+      `Moved "${record.source_file_name || "file"}" to Recovery Bin (kept for 7 days).`
     );
     await loadData(facilityId, false);
   }
@@ -386,7 +392,6 @@ export default function ProviderRecordsLibraryPage() {
 
   const q = search.trim().toLowerCase();
 
-  // Live filter across clinic folder names & descriptions
   const matchingFolders = useMemo(() => {
     if (!q) return folders;
     return folders.filter(
@@ -437,6 +442,23 @@ export default function ProviderRecordsLibraryPage() {
         accept="image/*,.pdf,.doc,.docx,.csv,.xlsx"
         onChange={(e) => void handleDirectUpload(e)}
         className="hidden"
+      />
+
+      <ConfirmDialog
+        open={Boolean(pendingDelete)}
+        title={
+          pendingDelete?.kind === "folder"
+            ? `Move "${pendingDelete.folder.name}" to Recovery Bin?`
+            : `Move "${pendingDelete?.record.source_file_name || "file"}" to Recovery Bin?`
+        }
+        description="It will stay in the Recovery Bin for 7 days so staff can restore it, and then it will be permanently deleted."
+        confirmLabel="Move to Recovery"
+        tone="warning"
+        loading={deleting}
+        onConfirm={() => void handleConfirmDelete()}
+        onCancel={() => {
+          if (!deleting) setPendingDelete(null);
+        }}
       />
 
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -509,7 +531,6 @@ export default function ProviderRecordsLibraryPage() {
         </div>
       )}
 
-      {/* Inline New Folder Form */}
       {showNewFolder && (
         <form
           onSubmit={handleCreateFolder}
@@ -558,7 +579,6 @@ export default function ProviderRecordsLibraryPage() {
         </form>
       )}
 
-      {/* View Mode Tabs */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E2E8F0] pb-2">
         <div className="flex gap-1.5">
           {(
@@ -588,7 +608,6 @@ export default function ProviderRecordsLibraryPage() {
         </div>
       </div>
 
-      {/* Filters */}
       <div className="flex flex-wrap gap-2.5">
         <div className="relative flex-1 min-w-[220px]">
           <MagnifyingGlass className="w-4 h-4 text-[#64748B] absolute left-3 top-1/2 -translate-y-1/2" />
@@ -626,7 +645,6 @@ export default function ProviderRecordsLibraryPage() {
         </select>
       </div>
 
-      {/* Explorer Grid for Clinic Folders (with visible description & delete) */}
       {viewMode === "folders" && !activeFolder && (
         <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {matchingFolders.map((f) => {
@@ -658,7 +676,7 @@ export default function ProviderRecordsLibraryPage() {
                       type="button"
                       onClick={(e) => {
                         e.stopPropagation();
-                        void handleSoftDeleteFolder(f);
+                        setPendingDelete({ kind: "folder", folder: f });
                       }}
                       title="Move folder to Recovery Bin"
                       aria-label={`Delete folder ${f.name}`}
@@ -682,7 +700,6 @@ export default function ProviderRecordsLibraryPage() {
         </div>
       )}
 
-      {/* Open Folder Header + Direct Upload & Delete */}
       {viewMode === "folders" && activeFolder && (
         <div className="rounded-xl border border-[#E2E8F0] bg-white p-4 flex flex-wrap items-center justify-between gap-3">
           <div className="space-y-1">
@@ -708,7 +725,7 @@ export default function ProviderRecordsLibraryPage() {
           <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={() => void handleSoftDeleteFolder(activeFolder)}
+              onClick={() => setPendingDelete({ kind: "folder", folder: activeFolder })}
               className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-red-200 bg-red-50 text-red-700 text-xs font-semibold hover:bg-red-100"
             >
               <Trash className="w-4 h-4" />
@@ -727,7 +744,6 @@ export default function ProviderRecordsLibraryPage() {
         </div>
       )}
 
-      {/* Patient Folder Chips */}
       {viewMode === "patients" && (
         <div className="flex flex-wrap gap-2">
           <button
@@ -762,7 +778,6 @@ export default function ProviderRecordsLibraryPage() {
         </div>
       )}
 
-      {/* List + Preview */}
       {loading ? (
         <div className="rounded-xl border border-[#E2E8F0] bg-white p-10 text-center text-xs text-[#64748B]">
           Loading saved records...
@@ -909,7 +924,7 @@ export default function ProviderRecordsLibraryPage() {
 
                     <button
                       type="button"
-                      onClick={() => void handleSoftDeleteRecord(selected)}
+                      onClick={() => setPendingDelete({ kind: "record", record: selected })}
                       className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-red-200 bg-red-50 text-red-700 text-[11px] font-semibold hover:bg-red-100"
                     >
                       <Trash className="w-3.5 h-3.5" />
