@@ -49,11 +49,36 @@ export async function proxy(request: NextRequest) {
     url.searchParams.set("next", pathname);
 
     const redirectResponse = NextResponse.redirect(url);
-    // Preserve any refreshed/cleared auth cookies on redirect
     supabaseResponse.cookies.getAll().forEach((cookie) => {
       redirectResponse.cookies.set(cookie.name, cookie.value);
     });
     return redirectResponse;
+  }
+
+  // Block suspended, revoked, or detached staff from /provider/*
+  if (user && isProviderProtected) {
+    const { data: profile } = await supabase
+      .from("profiles")
+      .select("facility_id, membership_status")
+      .eq("id", user.id)
+      .maybeSingle();
+
+    const status = profile?.membership_status;
+    if (
+      status === "suspended" ||
+      status === "revoked" ||
+      !profile?.facility_id
+    ) {
+      const url = request.nextUrl.clone();
+      url.pathname = "/login";
+      url.searchParams.set("reason", "access_revoked");
+
+      const redirectResponse = NextResponse.redirect(url);
+      supabaseResponse.cookies.getAll().forEach((cookie) => {
+        redirectResponse.cookies.set(cookie.name, cookie.value);
+      });
+      return redirectResponse;
+    }
   }
 
   return supabaseResponse;
