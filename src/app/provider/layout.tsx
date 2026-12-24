@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -18,6 +18,7 @@ import {
   X,
   Hospital,
   ChatsCircle,
+  Trash,
 } from "@phosphor-icons/react";
 import { createClient } from "@/lib/supabase/client";
 import CaraCopilotDrawer from "@/components/provider/CaraCopilotDrawer";
@@ -69,6 +70,7 @@ const CORE_NAV = [
   { href: "/provider/patients/new", label: "Register Patient", icon: UserPlus },
   { href: "/provider/digitize", label: "AI Digitization", icon: Scan },
   { href: "/provider/records", label: "Records Library", icon: FolderOpen },
+  { href: "/provider/recovery", label: "Recovery Bin", icon: Trash },
   { href: "/provider/reports", label: "DHIS2 Reports", icon: ChartBar },
 ];
 
@@ -83,6 +85,7 @@ const ROUTE_TITLES: Record<string, string> = {
   "/provider/patients/new": "Register Patient",
   "/provider/digitize": "AI Digitization",
   "/provider/records": "Records Library",
+  "/provider/recovery": "Recovery Bin",
   "/provider/reports": "DHIS2 Reports",
   "/provider/staff": "Staff & Invites",
   "/provider/settings": "Settings",
@@ -100,6 +103,7 @@ export default function ProviderLayout({
   const [deviceId, setDeviceId] = useState<string>("");
   const [profile, setProfile] = useState<StaffProfile | null>(null);
   const [facility, setFacility] = useState<FacilityMeta | null>(null);
+  const [recoveryCount, setRecoveryCount] = useState(0);
   const [loading, setLoading] = useState(true);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [caraOpen, setCaraOpen] = useState(false);
@@ -113,6 +117,25 @@ export default function ProviderLayout({
   useEffect(() => {
     setDeviceId(getOrCreateDeviceId());
   }, []);
+
+  const refreshRecoveryCount = useCallback(
+    async (facId: string) => {
+      const [folderRes, fileRes] = await Promise.all([
+        supabase
+          .from("clinic_folders")
+          .select("id", { count: "exact", head: true })
+          .eq("facility_id", facId)
+          .not("deleted_at", "is", null),
+        supabase
+          .from("register_extractions")
+          .select("id", { count: "exact", head: true })
+          .eq("facility_id", facId)
+          .not("deleted_at", "is", null),
+      ]);
+      setRecoveryCount((folderRes.count ?? 0) + (fileRes.count ?? 0));
+    },
+    [supabase]
+  );
 
   // 1. Initial auth, profile, facility, and per-device lock state
   useEffect(() => {
@@ -165,6 +188,7 @@ export default function ProviderLayout({
       if (!active) return;
       if (fac) {
         setFacility(fac);
+        void refreshRecoveryCount(fac.id);
 
         if (fac.shared_device) {
           const { data: lockRow } = await supabase
@@ -188,7 +212,7 @@ export default function ProviderLayout({
     return () => {
       active = false;
     };
-  }, [deviceId, router, supabase]);
+  }, [deviceId, refreshRecoveryCount, router, supabase]);
 
   // 2. Keep auth state synced across tabs, guarded against transient events
   useEffect(() => {
@@ -306,6 +330,40 @@ export default function ProviderLayout({
       void supabase.removeChannel(channel);
     };
   }, [facility?.id, supabase]);
+
+  // 6. Realtime badge counter for Recovery Bin
+  useEffect(() => {
+    if (!facility?.id) return;
+    const refresh = () => void refreshRecoveryCount(facility.id);
+
+    const channel = supabase
+      .channel(`recovery-badge-${facility.id}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "clinic_folders",
+          filter: `facility_id=eq.${facility.id}`,
+        },
+        refresh
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "register_extractions",
+          filter: `facility_id=eq.${facility.id}`,
+        },
+        refresh
+      )
+      .subscribe();
+
+    return () => {
+      void supabase.removeChannel(channel);
+    };
+  }, [facility?.id, refreshRecoveryCount, supabase]);
 
   async function handleLockDesk() {
     if (!profile?.facility_id || !deviceId || lockingDesk) return;
@@ -451,25 +509,33 @@ export default function ProviderLayout({
               item.href === "/provider"
                 ? pathname === "/provider"
                 : pathname.startsWith(item.href);
+            const showBadge = item.href === "/provider/recovery" && recoveryCount > 0;
 
             return (
               <Link
                 key={item.href}
                 href={item.href}
                 onClick={() => setMobileNavOpen(false)}
-                className={`flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-[13px] font-medium transition-colors ${
+                className={`flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-[13px] font-medium transition-colors ${
                   active
                     ? "bg-white/10 text-white"
                     : "text-slate-400 hover:bg-white/[0.04] hover:text-slate-200"
                 }`}
               >
-                <Icon
-                  weight={active ? "fill" : "regular"}
-                  className={`w-4 h-4 shrink-0 ${
-                    active ? "text-[#6EADFF]" : "text-slate-500"
-                  }`}
-                />
-                <span className="truncate">{item.label}</span>
+                <span className="flex items-center gap-2.5 min-w-0">
+                  <Icon
+                    weight={active ? "fill" : "regular"}
+                    className={`w-4 h-4 shrink-0 ${
+                      active ? "text-[#6EADFF]" : "text-slate-500"
+                    }`}
+                  />
+                  <span className="truncate">{item.label}</span>
+                </span>
+                {showBadge && (
+                  <span className="px-1.5 py-0.5 min-w-[18px] text-center rounded-full bg-amber-500 text-[#0A1628] text-[10px] font-bold leading-none">
+                    {recoveryCount}
+                  </span>
+                )}
               </Link>
             );
           })}
