@@ -11,13 +11,56 @@ import {
   FolderOpen,
   MagnifyingGlass,
   X,
+  Plus,
 } from "@phosphor-icons/react";
 import { createClient } from "@/lib/supabase/client";
+import { NHMIS_INDICATORS, NHMIS_SECTIONS } from "@/lib/nhmis/catalog";
+import type { ServiceUnit } from "@/components/provider/EncounterLogger";
+
+type RegisterType =
+  | "ANC"
+  | "DEL_PNC"
+  | "IMM"
+  | "IMCI"
+  | "OPD"
+  | "FP"
+  | "MAL"
+  | "HIV_TB"
+  | "NCD"
+  | "STI"
+  | "NTD"
+  | "LAB"
+  | "RX"
+  | "REF"
+  | "MORT";
+
+const REGISTER_TO_SERVICE_UNIT: Record<RegisterType, ServiceUnit> = {
+  ANC: "anc",
+  DEL_PNC: "delivery_pnc",
+  IMM: "immunisation",
+  IMCI: "child_health",
+  OPD: "outpatient",
+  FP: "family_planning",
+  MAL: "malaria",
+  HIV_TB: "hiv_tb",
+  NCD: "ncd_hepatitis",
+  STI: "sti",
+  NTD: "ntd_special",
+  LAB: "laboratory",
+  RX: "pharmacy",
+  REF: "referrals",
+  MORT: "mortality",
+};
+
+const INDICATOR_OPTIONS = Object.values(NHMIS_INDICATORS);
 
 type ExtractedRow = {
   patient_name: string;
   healthpad_id?: string;
   summary: string;
+  visit_type?: "new" | "revisit";
+  nhmis_section?: number;
+  nhmis_indicators?: string[];
   confidence: number;
   needs_review: boolean;
   review_reason?: string;
@@ -25,7 +68,7 @@ type ExtractedRow = {
 
 type ExtractionRecord = {
   id: string;
-  register_type: "ANC" | "IMM" | "OPD" | "FP";
+  register_type: RegisterType;
   source_file_name: string;
   extracted_rows: ExtractedRow[];
   flagged_count: number;
@@ -43,13 +86,15 @@ type LinkedPatient = {
 export default function ProviderDigitizePage() {
   const supabase = useMemo(() => createClient(), []);
 
-  const [registerType, setRegisterType] = useState<"ANC" | "IMM" | "OPD" | "FP">("ANC");
+  const [registerType, setRegisterType] = useState<RegisterType>("ANC");
   const [file, setFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
 
   const [extracting, setExtracting] = useState(false);
   const [approving, setApproving] = useState(false);
+  const [logEncountersOnApprove, setLogEncountersOnApprove] = useState(true);
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
   const [auditWarning, setAuditWarning] = useState("");
   const [extraction, setExtraction] = useState<ExtractionRecord | null>(null);
 
@@ -121,6 +166,7 @@ export default function ProviderDigitizePage() {
   async function handleExtract() {
     if (!file) return;
     setError("");
+    setNotice("");
     setAuditWarning("");
     setExtracting(true);
 
@@ -168,9 +214,29 @@ export default function ProviderDigitizePage() {
     });
   }
 
+  function removeIndicator(rowIndex: number, code: string) {
+    if (!extraction) return;
+    const row = extraction.extracted_rows[rowIndex];
+    const next = (row.nhmis_indicators ?? []).filter((k) => k !== code);
+    updateRow(rowIndex, { nhmis_indicators: next });
+  }
+
+  function addIndicator(rowIndex: number, code: string) {
+    if (!extraction || !code) return;
+    const row = extraction.extracted_rows[rowIndex];
+    const existing = row.nhmis_indicators ?? [];
+    if (existing.includes(code)) return;
+    const section = NHMIS_INDICATORS[code]?.section ?? row.nhmis_section;
+    updateRow(rowIndex, {
+      nhmis_indicators: [...existing, code],
+      nhmis_section: section,
+    });
+  }
+
   async function handleApprove() {
     if (!extraction) return;
     setError("");
+    setNotice("");
     setAuditWarning("");
     setApproving(true);
 
@@ -185,6 +251,8 @@ export default function ProviderDigitizePage() {
           .eq("id", user.id)
           .maybeSingle()
       : { data: null };
+
+    const facilityId = profile?.facility_id ?? null;
 
     const { error: updateError } = await supabase
       .from("register_extractions")
@@ -204,9 +272,79 @@ export default function ProviderDigitizePage() {
       return;
     }
 
-    if (user && profile?.facility_id) {
+    // Bridge verified rows -> structured encounters (when linked to a patient)
+    let loggedCount = 0;
+    if (logEncountersOnApprove && linkedPatient && facilityId && user) {
+      const serviceUnit =
+        REGISTER_TO_SERVICE_UNIT[extraction.register_type] ?? "outpatient";
+
+      // Check already-logged rows from this extraction to avoid double-counting
+      const { data: existingEncs } = await supabase
+        .from("encounters")
+        .select("vitals_json")
+        .eq("patient_id", linkedPatient.id)
+        .eq("facility_id", facilityId);
+
+      const alreadyLoggedKeys = new Set<string>();
+      for (const e of existingEncs ?? []) {
+        const vj = (e as { vitals_json?: { source_ref?: string } | null })
+          .vitals_json;
+        if (vj?.source_ref) alreadyLoggedKeys.add(vj.source_ref);
+      }
+
+      const toInsert = extraction.extracted_rows
+        .map((row, idx) => {
+          const sourceRef = `${extraction.id}:${idx}`;
+          if (alreadyLoggedKeys.has(sourceRef)) return null;
+
+          const indicators = row.nhmis_indicators ?? [];
+          const sectionNum =
+            row.nhmis_section ??
+            (indicators[0] ? NHMIS_INDICATORS[indicators[0]]?.section : undefined);
+
+          return {
+            patient_id: linkedPatient.id,
+            facility_id: facilityId,
+            recorded_by: user.id,
+            service_unit: serviceUnit,
+            notes: row.summary || `Digitized from ${extraction.source_file_name}`,
+            sync_status: "synced",
+            vitals_json: {
+              source: "digitized_register",
+              source_ref: sourceRef,
+              register_type: extraction.register_type,
+              primary:
+                indicators.length > 0
+                  ? `${indicators.length} NHMIS indicator(s)`
+                  : extraction.register_type,
+            },
+            nhmis_data: {
+              visit_type: row.visit_type ?? "new",
+              section_number: sectionNum ?? null,
+              indicators,
+              source: "digitized_register",
+            },
+          };
+        })
+        .filter((x): x is NonNullable<typeof x> => x !== null);
+
+      if (toInsert.length > 0) {
+        const { error: encErr } = await supabase
+          .from("encounters")
+          .insert(toInsert);
+        if (encErr) {
+          setAuditWarning(
+            `Sheet approved, but encounters could not be logged: ${encErr.message}`
+          );
+        } else {
+          loggedCount = toInsert.length;
+        }
+      }
+    }
+
+    if (user && facilityId) {
       const { error: auditError } = await supabase.from("audit_logs").insert({
-        facility_id: profile.facility_id,
+        facility_id: facilityId,
         actor_id: user.id,
         action: "register.ocr_verified",
         entity_type: "register_extraction",
@@ -215,6 +353,7 @@ export default function ProviderDigitizePage() {
           register_type: extraction.register_type,
           rows_count: extraction.extracted_rows.length,
           linked_patient_id: linkedPatient?.id ?? null,
+          encounters_logged: loggedCount,
         },
       });
 
@@ -232,6 +371,11 @@ export default function ProviderDigitizePage() {
       status: "verified",
       patient_id: linkedPatient?.id ?? null,
     });
+    setNotice(
+      loggedCount > 0
+        ? `Sheet approved and ${loggedCount} visit(s) added to ${linkedPatient?.full_name}'s folder & DHIS2 counts.`
+        : "Sheet approved and saved to Records Library."
+    );
   }
 
   const isImage = file?.type.startsWith("image/");
@@ -244,7 +388,7 @@ export default function ProviderDigitizePage() {
             Photo Register Check
           </h2>
           <p className="text-sm text-[#64748B] mt-0.5">
-            Take a photo of ANC, immunisation, OPD, or FP pages and check every row before saving.
+            Snap any NHMIS register page, verify the AI-tagged rows side-by-side, and log them straight into patient folders and monthly DHIS2 counts.
           </p>
         </div>
 
@@ -264,6 +408,13 @@ export default function ProviderDigitizePage() {
         </div>
       )}
 
+      {notice && (
+        <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center gap-2 text-xs text-emerald-800">
+          <CheckCircle weight="fill" className="w-4 h-4 shrink-0" />
+          <span>{notice}</span>
+        </div>
+      )}
+
       {auditWarning && (
         <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 flex items-center gap-2 text-xs text-amber-900">
           <WarningCircle className="w-4 h-4 shrink-0" />
@@ -274,21 +425,30 @@ export default function ProviderDigitizePage() {
       <div className="grid lg:grid-cols-12 gap-4">
         {/* Left: Paper Photo & Preview */}
         <section className="lg:col-span-5 rounded-xl bg-white border border-[#E2E8F0] p-5 space-y-4">
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between gap-2">
             <span className="text-xs font-semibold uppercase tracking-wider text-[#64748B]">
               Paper Page
             </span>
             <select
               value={registerType}
-              onChange={(e) =>
-                setRegisterType(e.target.value as "ANC" | "IMM" | "OPD" | "FP")
-              }
+              onChange={(e) => setRegisterType(e.target.value as RegisterType)}
               className="h-8 px-2.5 rounded-lg border border-[#CBD5E1] text-xs bg-white"
             >
-              <option value="ANC">ANC Book</option>
-              <option value="IMM">Immunisation Tally</option>
               <option value="OPD">Outpatient (OPD)</option>
+              <option value="ANC">ANC Book</option>
+              <option value="DEL_PNC">Delivery &amp; PNC</option>
+              <option value="IMM">Immunisation Tally</option>
+              <option value="IMCI">Child Health / IMCI</option>
               <option value="FP">Family Planning</option>
+              <option value="MAL">Malaria Register</option>
+              <option value="HIV_TB">HIV / TB</option>
+              <option value="NCD">NCD &amp; Hepatitis</option>
+              <option value="STI">STI</option>
+              <option value="NTD">NTD / Special</option>
+              <option value="LAB">Laboratory</option>
+              <option value="RX">Pharmacy</option>
+              <option value="REF">Referrals</option>
+              <option value="MORT">Mortality</option>
             </select>
           </div>
 
@@ -306,7 +466,7 @@ export default function ProviderDigitizePage() {
                   {file ? file.name : "Tap here to pick a photo or PDF"}
                 </p>
                 <p className="text-[11px] text-[#64748B] mt-1">
-                  PNG, JPG, or PDF · You check it before it saves
+                  PNG, JPG, or PDF · You check every row before saving
                 </p>
               </>
             )}
@@ -321,6 +481,7 @@ export default function ProviderDigitizePage() {
                 setPreviewUrl(selected ? URL.createObjectURL(selected) : null);
                 setExtraction(null);
                 setError("");
+                setNotice("");
                 setAuditWarning("");
               }}
             />
@@ -371,60 +532,116 @@ export default function ProviderDigitizePage() {
                 No rows were found. Try a brighter, clearer photo.
               </div>
             ) : (
-              <div className="space-y-2.5 max-h-[360px] overflow-y-auto pr-1">
-                {extraction.extracted_rows.map((row, idx) => (
-                  <div
-                    key={idx}
-                    className={`rounded-lg border p-3.5 space-y-2 ${
-                      row.needs_review || row.confidence < 0.8
-                        ? "border-amber-300 bg-amber-50/40"
-                        : "border-[#E2E8F0] bg-[#F8FAFC]/50"
-                    }`}
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <input
-                        type="text"
-                        value={row.patient_name}
-                        onChange={(e) =>
-                          updateRow(idx, { patient_name: e.target.value })
-                        }
-                        placeholder="Patient name"
-                        className="h-8 px-2.5 rounded border border-[#CBD5E1] bg-white text-xs font-semibold text-[#0A1628] flex-1 min-w-[160px]"
-                      />
-                      <label className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#475569]">
+              <div className="space-y-2.5 max-h-[380px] overflow-y-auto pr-1">
+                {extraction.extracted_rows.map((row, idx) => {
+                  const indicators = row.nhmis_indicators ?? [];
+                  return (
+                    <div
+                      key={idx}
+                      className={`rounded-lg border p-3.5 space-y-2 ${
+                        row.needs_review || row.confidence < 0.8
+                          ? "border-amber-300 bg-amber-50/40"
+                          : "border-[#E2E8F0] bg-[#F8FAFC]/50"
+                      }`}
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
                         <input
-                          type="checkbox"
-                          checked={!row.needs_review && row.confidence >= 0.8}
+                          type="text"
+                          value={row.patient_name}
+                          onChange={(e) =>
+                            updateRow(idx, { patient_name: e.target.value })
+                          }
+                          placeholder="Patient name"
+                          className="h-8 px-2.5 rounded border border-[#CBD5E1] bg-white text-xs font-semibold text-[#0A1628] flex-1 min-w-[160px]"
+                        />
+                        <select
+                          value={row.visit_type ?? "new"}
                           onChange={(e) =>
                             updateRow(idx, {
-                              needs_review: !e.target.checked,
-                              ...(e.target.checked
-                                ? { confidence: Math.max(row.confidence, 0.85) }
-                                : {}),
+                              visit_type: e.target.value as "new" | "revisit",
                             })
                           }
-                        />
-                        <span>Row OK</span>
-                      </label>
+                          className="h-8 px-2 rounded border border-[#CBD5E1] bg-white text-[11px] font-semibold text-[#0A1628]"
+                        >
+                          <option value="new">New</option>
+                          <option value="revisit">Revisit</option>
+                        </select>
+                        <label className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#475569]">
+                          <input
+                            type="checkbox"
+                            checked={!row.needs_review && row.confidence >= 0.8}
+                            onChange={(e) =>
+                              updateRow(idx, {
+                                needs_review: !e.target.checked,
+                                ...(e.target.checked
+                                  ? { confidence: Math.max(row.confidence, 0.85) }
+                                  : {}),
+                              })
+                            }
+                          />
+                          <span>Row OK</span>
+                        </label>
+                      </div>
+
+                      <input
+                        type="text"
+                        value={row.summary}
+                        onChange={(e) =>
+                          updateRow(idx, { summary: e.target.value })
+                        }
+                        placeholder="Visit, vaccine, or note"
+                        className="w-full h-8 px-2.5 rounded border border-[#CBD5E1] bg-white text-xs text-[#0A1628]"
+                      />
+
+                      {/* NHMIS Indicator Tags */}
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {row.nhmis_section && (
+                          <span className="px-2 py-0.5 rounded bg-[#0A1628] text-white text-[10px] font-mono">
+                            S{row.nhmis_section}
+                          </span>
+                        )}
+                        {indicators.map((code) => (
+                          <span
+                            key={code}
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#EFF6FF] border border-[#BFDBFE] text-[#006EFF] text-[10px] font-mono"
+                          >
+                            {code}
+                            <button
+                              type="button"
+                              onClick={() => removeIndicator(idx, code)}
+                              className="hover:text-red-600"
+                              aria-label={`Remove ${code}`}
+                            >
+                              <X className="w-3 h-3" />
+                            </button>
+                          </span>
+                        ))}
+                        <div className="inline-flex items-center gap-1">
+                          <Plus className="w-3 h-3 text-[#64748B]" />
+                          <select
+                            value=""
+                            onChange={(e) => addIndicator(idx, e.target.value)}
+                            className="h-6 px-1.5 rounded border border-[#CBD5E1] bg-white text-[10px] text-[#475569]"
+                          >
+                            <option value="">Add tag...</option>
+                            {INDICATOR_OPTIONS.map((ind) => (
+                              <option key={ind.key} value={ind.key}>
+                                S{ind.section}: {ind.key} —{" "}
+                                {NHMIS_SECTIONS[ind.section].shortTitle}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                      </div>
+
+                      {row.review_reason && (
+                        <p className="text-[11px] text-amber-800">
+                          Check: {row.review_reason}
+                        </p>
+                      )}
                     </div>
-
-                    <input
-                      type="text"
-                      value={row.summary}
-                      onChange={(e) =>
-                        updateRow(idx, { summary: e.target.value })
-                      }
-                      placeholder="Visit, vaccine, or note"
-                      className="w-full h-8 px-2.5 rounded border border-[#CBD5E1] bg-white text-xs text-[#0A1628]"
-                    />
-
-                    {row.review_reason && (
-                      <p className="text-[11px] text-amber-800">
-                        Check: {row.review_reason}
-                      </p>
-                    )}
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
 
@@ -435,27 +652,41 @@ export default function ProviderDigitizePage() {
                   Link to a patient (optional)
                 </p>
                 <p className="text-[11px] text-[#64748B]">
-                  Leave blank for a multi-patient register sheet, or pick one patient so this file shows on their HealthPad timeline.
+                  Pick a patient to attach this sheet to their folder and auto-log verified rows as visits in DHIS2 counts.
                 </p>
 
                 {linkedPatient ? (
-                  <div className="flex items-center justify-between p-2.5 rounded-lg bg-[#EFF6FF] border border-[#BFDBFE] text-xs">
-                    <div>
-                      <span className="font-semibold text-[#0A1628]">
-                        {linkedPatient.full_name}
-                      </span>
-                      <span className="ml-2 font-mono text-[11px] text-[#006EFF]">
-                        {linkedPatient.hp_id}
-                      </span>
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between p-2.5 rounded-lg bg-[#EFF6FF] border border-[#BFDBFE] text-xs">
+                      <div>
+                        <span className="font-semibold text-[#0A1628]">
+                          {linkedPatient.full_name}
+                        </span>
+                        <span className="ml-2 font-mono text-[11px] text-[#006EFF]">
+                          {linkedPatient.hp_id}
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setLinkedPatient(null)}
+                        className="text-[#64748B] hover:text-red-600"
+                        aria-label="Remove linked patient"
+                      >
+                        <X className="w-4 h-4" />
+                      </button>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => setLinkedPatient(null)}
-                      className="text-[#64748B] hover:text-red-600"
-                      aria-label="Remove linked patient"
-                    >
-                      <X className="w-4 h-4" />
-                    </button>
+                    <label className="inline-flex items-center gap-2 text-[11px] text-[#475569]">
+                      <input
+                        type="checkbox"
+                        checked={logEncountersOnApprove}
+                        onChange={(e) =>
+                          setLogEncountersOnApprove(e.target.checked)
+                        }
+                      />
+                      <span>
+                        Also log verified rows as encounters (deduplicated against this sheet)
+                      </span>
+                    </label>
                   </div>
                 ) : (
                   <div className="space-y-2">
@@ -534,7 +765,9 @@ export default function ProviderDigitizePage() {
                   ? `Tick ${extraction.flagged_count} Row(s) First`
                   : approving
                     ? "Saving..."
-                    : "Approve & Save Sheet"}
+                    : linkedPatient && logEncountersOnApprove
+                      ? "Approve & Log Visits"
+                      : "Approve & Save Sheet"}
             </span>
           </button>
         </section>
