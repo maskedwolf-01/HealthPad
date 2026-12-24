@@ -1,7 +1,7 @@
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
-const PROTECTED_PREFIXES = ["/patient", "/provider"];
+const PROVIDER_PROTECTED_PREFIXES = ["/provider"];
 
 type CookieToSet = {
   name: string;
@@ -33,20 +33,27 @@ export async function proxy(request: NextRequest) {
     }
   );
 
+  // Refresh session cookies on every matched request
   const {
     data: { user },
   } = await supabase.auth.getUser();
 
   const pathname = request.nextUrl.pathname;
-  const isProtected = PROTECTED_PREFIXES.some((prefix) =>
+  const isProviderProtected = PROVIDER_PROTECTED_PREFIXES.some((prefix) =>
     pathname.startsWith(prefix)
   );
 
-  if (!user && isProtected) {
+  if (!user && isProviderProtected) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
     url.searchParams.set("next", pathname);
-    return NextResponse.redirect(url);
+
+    const redirectResponse = NextResponse.redirect(url);
+    // Preserve any refreshed/cleared auth cookies on redirect
+    supabaseResponse.cookies.getAll().forEach((cookie) => {
+      redirectResponse.cookies.set(cookie.name, cookie.value);
+    });
+    return redirectResponse;
   }
 
   return supabaseResponse;
