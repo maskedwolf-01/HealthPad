@@ -287,6 +287,7 @@ export default function ProviderRecordsLibraryPage() {
       }
 
       if (activeFolderId === folder.id) setActiveFolderId(null);
+      window.dispatchEvent(new Event("healthpad:recovery-changed"));
       setNotice(`Moved "${folder.name}" to Recovery Bin (kept for 7 days).`);
       await loadData(facilityId, false);
       return;
@@ -311,6 +312,7 @@ export default function ProviderRecordsLibraryPage() {
     }
 
     if (selected?.id === record.id) setSelected(null);
+    window.dispatchEvent(new Event("healthpad:recovery-changed"));
     setNotice(
       `Moved "${record.source_file_name || "file"}" to Recovery Bin (kept for 7 days).`
     );
