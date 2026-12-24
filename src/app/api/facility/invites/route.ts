@@ -15,7 +15,10 @@ function generateJoinCode() {
 }
 
 function hashCode(code: string) {
-  return crypto.createHash("sha256").update(code.trim().toUpperCase()).digest("hex");
+  return crypto
+    .createHash("sha256")
+    .update(code.trim().toUpperCase())
+    .digest("hex");
 }
 
 export async function POST(req: Request) {
@@ -30,13 +33,18 @@ export async function POST(req: Request) {
 
   const { data: profile } = await supabase
     .from("profiles")
-    .select("role, facility_id")
+    .select("role, facility_id, membership_status")
     .eq("id", user.id)
     .single();
 
-  if (!profile?.facility_id || profile.role !== "facility_head") {
+  if (
+    !profile?.facility_id ||
+    profile.role !== "facility_head" ||
+    profile.membership_status === "suspended" ||
+    profile.membership_status === "revoked"
+  ) {
     return NextResponse.json(
-      { error: "Only the Officer-in-Charge can generate staff invites." },
+      { error: "Only an active Officer-in-Charge can generate staff invites." },
       { status: 403 }
     );
   }
@@ -66,6 +74,17 @@ export async function POST(req: Request) {
   if (error) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
+
+  await supabase.from("audit_logs").insert({
+    facility_id: profile.facility_id,
+    actor_id: user.id,
+    action: "staff.invite_created",
+    entity_type: "facility_invite",
+    metadata: {
+      default_role: defaultRole,
+      expires_at: expiresAt,
+    },
+  });
 
   return NextResponse.json({
     code: plainCode,
