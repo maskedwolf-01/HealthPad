@@ -1,7 +1,38 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { NHMIS_INDICATORS, NHMIS_SECTIONS } from "@/lib/nhmis/catalog";
 
-const ALLOWED_TYPES = new Set(["ANC", "IMM", "OPD", "FP"]);
+const ALLOWED_TYPES = new Set([
+  "ANC",
+  "DEL_PNC",
+  "IMM",
+  "IMCI",
+  "OPD",
+  "FP",
+  "MAL",
+  "HIV_TB",
+  "NCD",
+  "STI",
+  "NTD",
+  "LAB",
+  "RX",
+  "REF",
+  "MORT",
+]);
+
+const VALID_INDICATOR_KEYS = new Set(Object.keys(NHMIS_INDICATORS));
+
+type ExtractedRow = {
+  patient_name: string;
+  healthpad_id?: string;
+  summary: string;
+  visit_type?: "new" | "revisit";
+  nhmis_section?: number;
+  nhmis_indicators?: string[];
+  confidence: number;
+  needs_review: boolean;
+  review_reason?: string;
+};
 
 export async function POST(req: NextRequest) {
   try {
@@ -52,6 +83,13 @@ export async function POST(req: NextRequest) {
     const mimeType = file.type || "image/jpeg";
     const model = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
 
+    const catalogGuide = Object.values(NHMIS_INDICATORS)
+      .map(
+        (ind) =>
+          `- ${ind.key} (Section ${ind.section} — ${NHMIS_SECTIONS[ind.section].shortTitle}): ${ind.label}`
+      )
+      .join("\n");
+
     const geminiRes = await fetch(
       `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`,
       {
@@ -69,7 +107,7 @@ export async function POST(req: NextRequest) {
                   },
                 },
                 {
-                  text: `You are an administrative records OCR extractor for a Nigerian Primary Healthcare Centre (PHCC) ${registerType} register. Extract each visible row into structured fields. Do NOT diagnose or prescribe. Mark needs_review=true and add a brief reason whenever handwriting is ambiguous, faded, or missing a key field.`,
+                  text: `You are an administrative records OCR extractor for a Nigerian Primary Healthcare Centre (PHCC) ${registerType} register. Extract each visible row into structured fields aligned with the NHMIS catalog. Do NOT diagnose or prescribe. Mark needs_review=true and add a brief reason whenever handwriting is ambiguous, faded, or missing a key field.\n\nAllowed NHMIS indicators:\n${catalogGuide}`,
                 },
               ],
             },
@@ -87,11 +125,25 @@ export async function POST(req: NextRequest) {
                       patient_name: { type: "STRING" },
                       healthpad_id: { type: "STRING" },
                       summary: { type: "STRING" },
+                      visit_type: {
+                        type: "STRING",
+                        enum: ["new", "revisit"],
+                      },
+                      nhmis_section: { type: "INTEGER" },
+                      nhmis_indicators: {
+                        type: "ARRAY",
+                        items: { type: "STRING" },
+                      },
                       confidence: { type: "NUMBER" },
                       needs_review: { type: "BOOLEAN" },
                       review_reason: { type: "STRING" },
                     },
-                    required: ["patient_name", "summary", "confidence", "needs_review"],
+                    required: [
+                      "patient_name",
+                      "summary",
+                      "confidence",
+                      "needs_review",
+                    ],
                   },
                 },
               },
@@ -114,19 +166,31 @@ export async function POST(req: NextRequest) {
     const rawText =
       geminiJson.candidates?.[0]?.content?.parts?.[0]?.text || "{}";
 
-    let rows: Array<{
-      patient_name: string;
-      healthpad_id?: string;
-      summary: string;
-      confidence: number;
-      needs_review: boolean;
-      review_reason?: string;
-    }> = [];
+    let rows: ExtractedRow[] = [];
 
     try {
       const parsed = JSON.parse(rawText);
       if (Array.isArray(parsed.rows)) {
-        rows = parsed.rows;
+        rows = (parsed.rows as ExtractedRow[]).map((r) => {
+          const validIndicators = Array.isArray(r.nhmis_indicators)
+            ? r.nhmis_indicators.filter((k) => VALID_INDICATOR_KEYS.has(k))
+            : [];
+          const inferredSection =
+            typeof r.nhmis_section === "number" &&
+            r.nhmis_section >= 1 &&
+            r.nhmis_section <= 19
+              ? r.nhmis_section
+              : validIndicators[0]
+              ? NHMIS_INDICATORS[validIndicators[0]].section
+              : undefined;
+
+          return {
+            ...r,
+            visit_type: r.visit_type === "revisit" ? "revisit" : "new",
+            nhmis_section: inferredSection,
+            nhmis_indicators: validIndicators,
+          };
+        });
       }
     } catch {
       rows = [];
@@ -176,7 +240,8 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ extraction: saved });
   } catch (err) {
-    const message = err instanceof Error ? err.message : "OCR extraction failed.";
+    const message =
+      err instanceof Error ? err.message : "OCR extraction failed.";
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }
