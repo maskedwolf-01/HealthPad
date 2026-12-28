@@ -675,6 +675,7 @@ export default function LandingPage() {
               </Link>
               <Link
                 href="/provider/scan"
+                prefetch={false}
                 className="inline-flex items-center justify-center gap-2 px-6 py-3.5 sm:px-7 sm:py-4 rounded-full bg-[#F8FAFC] border border-[#CBD5E1] text-[#0A1628] text-sm font-bold hover:border-[#0A1628] transition-colors"
               >
                 <QrCode weight="duotone" className="w-5 h-5 text-[#006EFF]" />
@@ -854,6 +855,7 @@ export default function LandingPage() {
               <div className="pt-1">
                 <Link
                   href="/about"
+                  prefetch={false}
                   className="inline-flex items-center gap-2 text-sm font-bold text-[#6EADFF] hover:text-white transition-colors"
                 >
                   {t.storyLink}
@@ -868,7 +870,7 @@ export default function LandingPage() {
                   src="/images/emergency-room.jpg"
                   alt="Primary healthcare triage and intake"
                   fill
-                  loading="eager"
+                  loading="lazy"
                   sizes="(max-width: 1024px) 100vw, 50vw"
                   className="object-cover object-top"
                 />
@@ -890,7 +892,7 @@ export default function LandingPage() {
                   src="/images/paper-folders.jpg"
                   alt="Stacked paper medical folders"
                   fill
-                  loading="eager"
+                  loading="lazy"
                   sizes="(max-width: 1024px) 100vw, 448px"
                   className="object-cover object-center"
                 />
@@ -944,7 +946,7 @@ export default function LandingPage() {
                     src={item.image}
                     alt={item.title}
                     fill
-                    loading="eager"
+                    loading="lazy"
                     sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
                     className={item.cropClass}
                   />
@@ -1081,6 +1083,7 @@ export default function LandingPage() {
             </div>
             <Link
               href="/provider/scan"
+              prefetch={false}
               className="w-full inline-flex items-center justify-center gap-2 py-3.5 px-6 rounded-full bg-white border-2 border-[#0A1628] text-[#0A1628] text-sm font-bold hover:bg-[#0A1628] hover:text-white transition-colors"
             >
               {t.providerCta}
@@ -1134,6 +1137,7 @@ export default function LandingPage() {
               <div className="pt-1">
                 <Link
                   href="/privacy"
+                  prefetch={false}
                   className="inline-flex items-center gap-2 text-sm font-bold text-[#006EFF] hover:underline"
                 >
                   {t.privacyLink}
@@ -1148,7 +1152,7 @@ export default function LandingPage() {
                   src="/images/doctor-tablet.jpg"
                   alt="Healthcare provider with digital medical tablet"
                   fill
-                  loading="eager"
+                  loading="lazy"
                   sizes="(max-width: 1024px) 100vw, 440px"
                   className="object-cover object-[50%_20%]"
                 />
