@@ -25,10 +25,10 @@ Frontline PHCCs rely heavily on handwritten patient folders, separate service re
 ## Core Features
 - **Single Lifelong Patient Identity (`HP-XXXXXX-NG`):** Every patient gets one collision-safe 6-digit HealthPad ID linked to a scannable QR card, one-time portal setup code, allergies, and ward/address metadata for outreach tracing.
 - **QR Scanning & Phone-Normalized Lookup (`/provider/scan`):** Search by HealthPad ID, name, or Nigerian phone number (`080...` ↔ `+23480...` normalized automatically), with a **Recent Clinic Folders** strip for one-tap tablet access.
-- **Duplicate Folder Detection (`/provider/patients/new`):** Scores names, phone numbers, and dates of birth at registration to prevent duplicate folders before issuing a new ID.
+- **OCR-Assisted & Duplicate-Checked Registration (`/provider/patients/new`):** Supports optional cover-sheet snapping and AI bio-data extraction with confidence highlights, staff verification, real-time duplicate scoring (including name-order/reordering checks and behind-the-scenes AI assist via `/api/provider/patients/duplicate-check`), and `audit_logs` provenance before minting a new ID.
 - **Records Library & Custom Clinic Folders (`/provider/records`):** Organize saved files across **All Files**, **Patient Folders** (grouped per patient), and **Custom Clinic Folders** (e.g., *2026 LGA Audits*, *Outreach Logs*) across all 15 NHMIS register types (`OPD`, `ANC`, `DEL_PNC`, `IMM`, `IMCI`, `FP`, `MAL`, `HIV_TB`, `NCD`, `STI`, `NTD`, `LAB`, `RX`, `REF`, `MORT`).
 - **Cara AI Copilot (`/api/provider/cara`):** Provider-side clinic assistant drawer inside the dashboard to support staff workflows, lookups, and operational queries.
-- **AI-Assisted Paper Digitization (`/api/provider/digitize`):** Photograph legacy paper cards, prescriptions, or register pages to extract structured fields. Every AI-extracted field is shown **side-by-side with the original photo** for staff sign-off before saving—ensuring handwritten ambiguity never silently corrupts a record.
+- **AI-Assisted Paper Digitization (`/api/provider/digitize`):** Photograph legacy paper cards, prescriptions, or register pages (with MIME and 10 MB size guards) to extract structured fields. Every AI-extracted field is shown **side-by-side with the original photo** for staff sign-off before saving—ensuring handwritten ambiguity never silently corrupts a record.
 - **Automated NHMIS & DHIS2-Ready Reporting (`/provider/reports`):** Reconciles app counts against paper books across core and mapped NHMIS sections, tracks facility-level monthly logs (**Sections 2, 18 & 19**: functional beds, ≥7-day stock-outs, outreach sessions), flags future periods, and exports **DHIS2 Import CSV**, **NHMIS Summary CSV**, and **JSON**.
 - **Offline-Resilient Workflows:** Supports `encounters`, `dhis2_tallies`, and `nhmis_facility_monthly_logs` in a local offline queue (`src/lib/offline/queue.ts`) with automatic sync on reconnect and Realtime dashboard refreshes.
 - **Role-Gated Governance, Revocation & Shared-Desk Lock:**
@@ -41,7 +41,7 @@ Frontline PHCCs rely heavily on handwritten patient folders, separate service re
 
 ## Safety, Privacy & Non-Diagnostic Scope
 - **Non-Diagnostic Scope:** HealthPad operates strictly as an administrative records, digitization, and reporting assistant—it does **not** perform autonomous medical diagnosis or prescribing.
-- **NDPA-Aligned Privacy:** Built with strict Supabase Row Level Security (`profiles` scoped strictly to own row or same `facility_id` via `current_user_facility_id()`), role-based access control, explicit patient consent, and immutable `audit_logs`.
+- **NDPA-Aligned Privacy:** Built with strict Supabase Row Level Security (`profiles` scoped strictly to own row or same `facility_id` via `current_user_facility_id()`), role-based access control, explicit patient consent, synthetic UAT/development safeguards, and immutable `audit_logs`.
 
 ---
 
@@ -52,6 +52,8 @@ Frontline PHCCs rely heavily on handwritten patient folders, separate service re
 - **AI Endpoints & Parsing:** Gemini API powers:
   - `/api/provider/cara` — Clinic dashboard AI copilot for staff
   - `/api/provider/digitize` — Multimodal vision digitization with human-in-the-loop verification
+  - `/api/provider/patients/ocr-intake` — Cover-sheet bio-data extraction with confidence flags for `/provider/patients/new`
+  - `/api/provider/patients/duplicate-check` — Background AI tie-breaker for name-order, initial, and OCR duplicate candidates
   - `/api/ai/chat` — Patient-facing Health Helper grounded in the patient's vitals, allergies, and records
 - **QR & Utilities:** `qrcode.react`, `html5-qrcode`
 - **Hosting:** Vercel (HTTPS)
@@ -62,7 +64,7 @@ Frontline PHCCs rely heavily on handwritten patient folders, separate service re
 
 1. **Clone the repository:**
    ```bash
-   git clone https://github.com/maskedwolf-01/HealthPad
+   git clone [https://github.com/maskedwolf-01/HealthPad](https://github.com/maskedwolf-01/HealthPad)
    cd HealthPad
    ```
 
@@ -84,7 +86,7 @@ Frontline PHCCs rely heavily on handwritten patient folders, separate service re
    - Add `ward_address` on `patients`; `folder_id` on `register_extractions`; and `ward_name`, `facility_level`, `nhmis_submission_day` on `facilities`.
    - Deploy `current_user_facility_id()`, `set_staff_quick_pin`, `verify_staff_quick_pin`, `lock_staff_desk`, and `unlock_staff_desk_with_pin` RPCs.
    - Scope `profiles` RLS strictly to own row or matching `facility_id` (remove any broad public `SELECT` policies).
-   - In Supabase **Authentication -> URL Configuration -> Redirect URLs**, add `http://localhost:3000/auth/callback` and `[https://healthpad-omega.vercel.app/auth/callback](https://healthpad-omega.vercel.app/auth/callback)`.
+   - In Supabase **Authentication -> URL Configuration -> Redirect URLs**, add `http://localhost:3000/auth/callback` and `https://healthpad-omega.vercel.app/auth/callback`.
 
 5. **Run the development server:**
    ```bash
@@ -96,7 +98,7 @@ Frontline PHCCs rely heavily on handwritten patient folders, separate service re
 ## Key Routes & APIs
 - `/provider` — Clinic overview, counters, Cara copilot drawer, and realtime provider workspace
 - `/provider/scan` — QR scan, phone-normalized lookup & recent clinic folders
-- `/provider/patients/new` — Duplicate-checked registration, allergies, ward address & one-time portal setup code
+- `/provider/patients/new` — OCR-assisted prefill, early duplicate checks, allergies, ward address & one-time portal setup code
 - `/provider/patients/[id]` — Live patient folder, allergies, and visit history
 - `/provider/records` — All Files, Patient Folders & Custom Clinic Folders archive (15 NHMIS types)
 - `/provider/digitize` — Human-in-the-loop AI paper digitization
@@ -107,6 +109,9 @@ Frontline PHCCs rely heavily on handwritten patient folders, separate service re
 - `/patient/dashboard` — Read-only patient health card, records timeline, audit log, and Health Helper
 - `/api/facility/invites` — Expiring one-time invite generator with audit logging
 - `/api/facility/staff` — Server-enforced suspend/reinstate/revoke endpoint (`facility_head` only)
+- `/api/provider/patients/activation-code` — One-time patient portal setup code issuer
+- `/api/provider/patients/ocr-intake` — Cover-sheet vision extraction endpoint for `/provider/patients/new`
+- `/api/provider/patients/duplicate-check` — Background AI duplicate-candidate tie-breaker
 - `/api/provider/cara` — Clinic AI copilot route
 - `/api/provider/digitize` — Register/card vision extraction route
 - `/api/ai/chat` — Patient Health Helper chat route
