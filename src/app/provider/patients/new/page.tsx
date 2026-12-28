@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState, Suspense } from "react";
+import React, { useEffect, useMemo, useState, Suspense } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
@@ -22,6 +22,11 @@ import {
   type PatientCandidate,
 } from "@/lib/patients/duplicateCheck";
 
+type EnrichedDuplicateHit = DuplicateHit & {
+  aiFlagged?: boolean;
+  aiReason?: string;
+};
+
 function generateHpId() {
   const num = Math.floor(100000 + Math.random() * 900000);
   return `HP-${num}-NG`;
@@ -39,6 +44,48 @@ function normalizePhone(raw: string): string | null {
   return digits;
 }
 
+function normalizeNameTokens(raw: string): string[] {
+  return raw
+    .toLowerCase()
+    .replace(/[^a-z\s]/g, " ")
+    .split(/\s+/)
+    .map((t) => t.trim())
+    .filter((t) => t.length > 1 || /^[a-z]$/.test(t));
+}
+
+function scoreNameOrderAndReordering(
+  inputName: string,
+  candidateName: string
+): { bonus: number; reason?: string } {
+  const aTokens = normalizeNameTokens(inputName);
+  const bTokens = normalizeNameTokens(candidateName);
+  if (aTokens.length < 2 || bTokens.length < 2) return { bonus: 0 };
+
+  const aSorted = [...aTokens].sort().join(" ");
+  const bSorted = [...bTokens].sort().join(" ");
+  if (aSorted === bSorted && aTokens.join(" ") !== bTokens.join(" ")) {
+    return { bonus: 35, reason: "Name order swapped (e.g. surname first)" };
+  }
+
+  const aSet = new Set(aTokens.filter((t) => t.length > 1));
+  const bSet = new Set(bTokens.filter((t) => t.length > 1));
+  const overlap = [...aSet].filter((t) => bSet.has(t)).length;
+  if (overlap >= 2) {
+    return { bonus: 25, reason: "Matching name parts in different order" };
+  }
+
+  // Initial + surname check (e.g. "F. Adeyemi" vs "Folake Adeyemi")
+  const aLast = aTokens[aTokens.length - 1];
+  const bLast = bTokens[bTokens.length - 1];
+  const aFirstInit = aTokens[0]?.[0];
+  const bFirstInit = bTokens[0]?.[0];
+  if (aLast && bLast && aLast === bLast && aFirstInit === bFirstInit) {
+    return { bonus: 20, reason: "Initial + surname match" };
+  }
+
+  return { bonus: 0 };
+}
+
 type OcrIntakeResponse = {
   full_name?: string;
   phone?: string;
@@ -53,6 +100,9 @@ type OcrIntakeResponse = {
 function NewPatientForm() {
   const searchParams = useSearchParams();
   const supabase = useMemo(() => createClient(), []);
+
+  const [facilityId, setFacilityId] = useState<string | null>(null);
+  const [facilityCode, setFacilityCode] = useState<string | null>(null);
 
   const [fullName, setFullName] = useState("");
   const [phone, setPhone] = useState(searchParams.get("q") || "");
@@ -71,7 +121,7 @@ function NewPatientForm() {
   const [lowConfidenceFields, setLowConfidenceFields] = useState<string[]>([]);
   const [ocrNotice, setOcrNotice] = useState("");
 
-  const [duplicates, setDuplicates] = useState<DuplicateHit[]>([]);
+  const [duplicates, setDuplicates] = useState<EnrichedDuplicateHit[]>([]);
   const [overrideConfirmed, setOverrideConfirmed] = useState(false);
   const [checkingDupes, setCheckingDupes] = useState(false);
 
@@ -84,6 +134,27 @@ function NewPatientForm() {
     hpId: string;
     activationCode?: string;
   } | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    void (async () => {
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      if (!user || !active) return;
+      const { data: profile } = await supabase
+        .from("profiles")
+        .select("facility_id, facility_code")
+        .eq("id", user.id)
+        .maybeSingle();
+      if (!active || !profile?.facility_id) return;
+      setFacilityId(profile.facility_id);
+      setFacilityCode(profile.facility_code ?? null);
+    })();
+    return () => {
+      active = false;
+    };
+  }, [supabase]);
 
   function clearOcrFile() {
     if (ocrPreviewUrl) {
@@ -116,19 +187,92 @@ function NewPatientForm() {
     setOcrPreviewUrl(URL.createObjectURL(file));
   }
 
+  async function runAiDuplicateAssist(
+    input: { fullName: string; phone?: string; dateOfBirth?: string },
+    candidates: PatientCandidate[],
+    baseHits: EnrichedDuplicateHit[]
+  ): Promise<EnrichedDuplicateHit[]> {
+    if (typeof navigator !== "undefined" && !navigator.onLine) {
+      return baseHits;
+    }
+    if (!input.fullName.trim() || candidates.length === 0) {
+      return baseHits;
+    }
+
+    try {
+      const res = await fetch("/api/provider/patients/duplicate-check", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          incoming: input,
+          candidates: candidates.slice(0, 25),
+        }),
+      });
+      if (!res.ok) return baseHits;
+
+      const payload = (await res.json().catch(() => ({}))) as {
+        matches?: Array<{
+          candidate_id: string;
+          is_likely_duplicate: boolean;
+          reason?: string;
+        }>;
+      };
+      if (!Array.isArray(payload.matches) || payload.matches.length === 0) {
+        return baseHits;
+      }
+
+      const aiMap = new Map(
+        payload.matches
+          .filter((m) => m.is_likely_duplicate)
+          .map((m) => [m.candidate_id, m.reason || "AI flagged possible match"])
+      );
+
+      const hitById = new Map(baseHits.map((h) => [h.patient.id, { ...h }]));
+      for (const candidate of candidates) {
+        const aiReason = aiMap.get(candidate.id);
+        if (!aiReason) continue;
+        const existing = hitById.get(candidate.id);
+        if (existing) {
+          existing.aiFlagged = true;
+          existing.aiReason = aiReason;
+          existing.score = Math.max(existing.score, 75);
+        } else {
+          hitById.set(candidate.id, {
+            patient: candidate,
+            score: 72,
+            reasons: [aiReason],
+            aiFlagged: true,
+            aiReason,
+          });
+        }
+      }
+
+      return [...hitById.values()].sort((a, b) => b.score - a.score).slice(0, 6);
+    } catch {
+      return baseHits;
+    }
+  }
+
   async function findDuplicates(
-    facilityId: string,
-    overrideValues?: { fullName?: string; phone?: string; dateOfBirth?: string }
-  ) {
+    targetFacilityId: string,
+    overrideValues?: { fullName?: string; phone?: string; dateOfBirth?: string },
+    options?: { useAi?: boolean; silent?: boolean }
+  ): Promise<EnrichedDuplicateHit[]> {
     const targetName = (overrideValues?.fullName ?? fullName).trim();
     const targetPhone = (overrideValues?.phone ?? phone).trim();
     const targetDob = overrideValues?.dateOfBirth ?? dateOfBirth;
+
+    const normalizedTargetPhone = normalizePhone(targetPhone) ?? targetPhone;
+    if (targetName.length < 2 && !normalizedTargetPhone) {
+      if (!options?.silent) setDuplicates([]);
+      return [];
+    }
 
     setCheckingDupes(true);
     const { data } = await supabase
       .from("patients")
       .select("id, hp_id, full_name, phone_normalized, sex, date_of_birth")
-      .eq("facility_id", facilityId)
+      .eq("facility_id", targetFacilityId)
       .limit(200);
     setCheckingDupes(false);
 
@@ -150,17 +294,84 @@ function NewPatientForm() {
       date_of_birth: row.date_of_birth ?? undefined,
     }));
 
-    const hits = scoreDuplicateCandidates(
+    const baseHits = scoreDuplicateCandidates(
       {
         fullName: targetName,
-        phone: normalizePhone(targetPhone) ?? targetPhone,
+        phone: normalizedTargetPhone || undefined,
         dateOfBirth: targetDob || undefined,
       },
       candidates
     );
-    setDuplicates(hits);
-    return hits;
+
+    const hitById = new Map<string, EnrichedDuplicateHit>(
+      baseHits.map((h) => [h.patient.id, { ...h }])
+    );
+
+    // Order-insensitive Nigerian name check (catches "Surname Firstname" flips)
+    for (const candidate of candidates) {
+      if (!candidate.full_name || !targetName) continue;
+      const { bonus, reason } = scoreNameOrderAndReordering(
+        targetName,
+        candidate.full_name
+      );
+      if (bonus > 0 && reason) {
+        const existing = hitById.get(candidate.id);
+        if (existing) {
+          existing.score = Math.min(99, Math.max(existing.score, 60 + bonus));
+          if (!existing.reasons.includes(reason)) {
+            existing.reasons = [...existing.reasons, reason];
+          }
+        } else {
+          hitById.set(candidate.id, {
+            patient: candidate,
+            score: Math.min(95, 45 + bonus),
+            reasons: [reason],
+          });
+        }
+      }
+    }
+
+    let mergedHits = [...hitById.values()]
+      .sort((a, b) => b.score - a.score)
+      .slice(0, 6);
+
+    if (options?.useAi) {
+      mergedHits = await runAiDuplicateAssist(
+        {
+          fullName: targetName,
+          phone: normalizedTargetPhone || undefined,
+          dateOfBirth: targetDob || undefined,
+        },
+        candidates,
+        mergedHits
+      );
+    }
+
+    setDuplicates(mergedHits);
+    return mergedHits;
   }
+
+  // Early duplicate check as staff types name, phone, or DOB (debounced)
+  useEffect(() => {
+    if (!facilityId) return;
+    const trimmedName = fullName.trim();
+    const digitsPhone = phone.replace(/\D/g, "");
+    if (trimmedName.length < 3 && digitsPhone.length < 7) {
+      setDuplicates([]);
+      return;
+    }
+
+    const timer = window.setTimeout(() => {
+      void findDuplicates(
+        facilityId,
+        { fullName: trimmedName, phone, dateOfBirth },
+        { useAi: false, silent: true }
+      );
+    }, 350);
+
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [facilityId, fullName, phone, dateOfBirth]);
 
   async function handleExtractCoverSheet() {
     if (!ocrFile) return;
@@ -212,24 +423,12 @@ function NewPatientForm() {
         "Fields extracted from the cover sheet. Please double-check every field against the physical card before saving."
       );
 
-      // Proactive duplicate check immediately after OCR prefill
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
-      if (user) {
-        const { data: profile } = await supabase
-          .from("profiles")
-          .select("facility_id")
-          .eq("id", user.id)
-          .single();
-
-        if (profile?.facility_id && (nextName.trim() || nextPhone.trim())) {
-          await findDuplicates(profile.facility_id, {
-            fullName: nextName,
-            phone: nextPhone,
-            dateOfBirth: nextDob,
-          });
-        }
+      if (facilityId && (nextName.trim() || nextPhone.trim())) {
+        await findDuplicates(
+          facilityId,
+          { fullName: nextName, phone: nextPhone, dateOfBirth: nextDob },
+          { useAi: true }
+        );
       }
     } catch {
       setError(
@@ -316,20 +515,18 @@ function NewPatientForm() {
       return;
     }
 
-    const { data: profile } = await supabase
-      .from("profiles")
-      .select("facility_id, facility_code")
-      .eq("id", user.id)
-      .single();
-
-    if (!profile?.facility_id) {
+    const activeFacilityId = facilityId;
+    const activeFacilityCode = facilityCode;
+    if (!activeFacilityId) {
       setError("Your account is not linked to a clinic yet.");
       setSubmitting(false);
       return;
     }
 
     if (!overrideConfirmed) {
-      const hits = await findDuplicates(profile.facility_id);
+      const hits = await findDuplicates(activeFacilityId, undefined, {
+        useAi: true,
+      });
       if (hits.length > 0) {
         setSubmitting(false);
         setError(
@@ -349,8 +546,8 @@ function NewPatientForm() {
     const { data: created, error: insertError } = await supabase
       .from("patients")
       .insert({
-        facility_id: profile.facility_id,
-        facility_code: profile.facility_code ?? null,
+        facility_id: activeFacilityId,
+        facility_code: activeFacilityCode ?? null,
         hp_id: hpId,
         full_name: fullName.trim(),
         phone_normalized: normalizedPhone,
@@ -374,7 +571,7 @@ function NewPatientForm() {
 
     if (ocrUsed) {
       const { error: auditErr } = await supabase.from("audit_logs").insert({
-        facility_id: profile.facility_id,
+        facility_id: activeFacilityId,
         actor_id: user.id,
         action: "patient.ocr_prefill_created",
         entity_type: "patient",
@@ -579,13 +776,20 @@ function NewPatientForm() {
 
       {duplicates.length > 0 && (
         <div className="rounded-xl bg-amber-50 border border-amber-200 p-4 space-y-3">
-          <div className="flex items-center gap-2 text-xs font-semibold text-amber-900">
-            <ShieldWarning className="w-4 h-4 text-amber-700 shrink-0" />
-            <span>Possible Existing Folders ({duplicates.length})</span>
+          <div className="flex items-center justify-between gap-2 text-xs font-semibold text-amber-900">
+            <div className="flex items-center gap-2">
+              <ShieldWarning className="w-4 h-4 text-amber-700 shrink-0" />
+              <span>Possible Existing Folders ({duplicates.length})</span>
+            </div>
+            {checkingDupes && (
+              <span className="text-[11px] font-normal text-amber-800">
+                Checking...
+              </span>
+            )}
           </div>
 
           <div className="divide-y divide-amber-200/80 rounded-lg bg-white border border-amber-200 overflow-hidden">
-            {duplicates.map(({ patient, score, reasons }) => (
+            {duplicates.map(({ patient, score, reasons, aiFlagged }) => (
               <Link
                 key={patient.id}
                 href={`/provider/patients/${patient.id}`}
@@ -603,7 +807,7 @@ function NewPatientForm() {
                   </p>
                 </div>
                 <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 text-[10px] font-bold shrink-0">
-                  {score}% match
+                  {aiFlagged ? `AI ${score}%` : `${score}% match`}
                 </span>
               </Link>
             ))}
