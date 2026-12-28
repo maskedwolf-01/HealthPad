@@ -20,6 +20,16 @@ const ALLOWED_TYPES = new Set([
   "MORT",
 ]);
 
+const ALLOWED_MIME_TYPES = new Set([
+  "image/jpeg",
+  "image/jpg",
+  "image/png",
+  "image/webp",
+  "application/pdf",
+]);
+
+const MAX_BYTES = 10 * 1024 * 1024;
+
 const VALID_INDICATOR_KEYS = new Set(Object.keys(NHMIS_INDICATORS));
 
 type ExtractedRow = {
@@ -70,6 +80,21 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    const mimeType = (file.type || "image/jpeg").toLowerCase();
+    if (!ALLOWED_MIME_TYPES.has(mimeType)) {
+      return NextResponse.json(
+        { error: "Please upload a JPG, PNG, WebP image, or PDF." },
+        { status: 400 }
+      );
+    }
+
+    if (file.size > MAX_BYTES) {
+      return NextResponse.json(
+        { error: "File is too large (max 10 MB)." },
+        { status: 400 }
+      );
+    }
+
     const apiKey = process.env.GEMINI_API_KEY;
     if (!apiKey) {
       return NextResponse.json(
@@ -80,7 +105,6 @@ export async function POST(req: NextRequest) {
 
     const bytes = Buffer.from(await file.arrayBuffer());
     const base64Data = bytes.toString("base64");
-    const mimeType = file.type || "image/jpeg";
     const model = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
 
     const catalogGuide = Object.values(NHMIS_INDICATORS)
