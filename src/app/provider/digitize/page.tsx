@@ -151,7 +151,18 @@ export default function ProviderDigitizePage() {
     setSearchingPatient(true);
     setPatientResults([]);
 
-    const { data } = await supabase
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    const { data: profile } = user
+      ? await supabase
+          .from("profiles")
+          .select("facility_id")
+          .eq("id", user.id)
+          .maybeSingle()
+      : { data: null };
+
+    let query = supabase
       .from("patients")
       .select("id, full_name, hp_id, phone_normalized")
       .or(
@@ -159,6 +170,11 @@ export default function ProviderDigitizePage() {
       )
       .limit(5);
 
+    if (profile?.facility_id) {
+      query = query.eq("facility_id", profile.facility_id);
+    }
+
+    const { data } = await query;
     setPatientResults((data as LinkedPatient[]) ?? []);
     setSearchingPatient(false);
   }
@@ -700,7 +716,7 @@ export default function ProviderDigitizePage() {
                           onKeyDown={(e) => {
                             if (e.key === "Enter") {
                               e.preventDefault();
-                              handleSearchPatient();
+                              void handleSearchPatient();
                             }
                           }}
                           placeholder="Search name, phone, or HP-XXXX-NG"
@@ -709,12 +725,28 @@ export default function ProviderDigitizePage() {
                       </div>
                       <button
                         type="button"
-                        onClick={handleSearchPatient}
+                        onClick={() => void handleSearchPatient()}
                         disabled={searchingPatient}
                         className="h-9 px-3 rounded-lg border border-[#CBD5E1] bg-white text-xs font-semibold text-[#0A1628] hover:border-[#006EFF]"
                       >
                         {searchingPatient ? "..." : "Find"}
                       </button>
+                    </div>
+
+                    <div className="flex items-center justify-between pt-0.5">
+                      <span className="text-[11px] text-[#64748B]">
+                        Patient not registered yet?
+                      </span>
+                      <Link
+                        href={`/provider/patients/new${
+                          patientQuery.trim()
+                            ? `?q=${encodeURIComponent(patientQuery.trim())}`
+                            : ""
+                        }`}
+                        className="text-[11px] font-semibold text-[#006EFF] hover:underline"
+                      >
+                        + Create New Patient ID
+                      </Link>
                     </div>
 
                     {patientResults.length > 0 && (
@@ -754,7 +786,7 @@ export default function ProviderDigitizePage() {
               extraction.status === "verified" ||
               extraction.flagged_count > 0
             }
-            onClick={handleApprove}
+            onClick={() => void handleApprove()}
             className="w-full h-10 rounded-lg bg-[#0A1628] text-white text-xs font-semibold hover:bg-[#1E293B] disabled:opacity-50 inline-flex items-center justify-center gap-2"
           >
             <CheckCircle className="w-4 h-4" />
