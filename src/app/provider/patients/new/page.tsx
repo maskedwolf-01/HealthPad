@@ -371,6 +371,26 @@ function NewPatientForm() {
     }
 
     const resolvedHpId = created.hp_id || hpId;
+
+    if (ocrUsed) {
+      const { error: auditErr } = await supabase.from("audit_logs").insert({
+        facility_id: profile.facility_id,
+        actor_id: user.id,
+        action: "patient.ocr_prefill_created",
+        entity_type: "patient",
+        entity_id: created.id,
+        metadata: {
+          hp_id: resolvedHpId,
+          low_confidence_fields: lowConfidenceFields,
+          source_file_name: ocrFile?.name ?? null,
+          duplicate_override: overrideConfirmed,
+        },
+      });
+      if (auditErr) {
+        console.warn("[HealthPad] patient OCR audit_logs insert failed:", auditErr.message);
+      }
+    }
+
     const activationCode = await issueActivationCode(created.id);
 
     setSubmitting(false);
