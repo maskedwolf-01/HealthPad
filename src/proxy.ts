@@ -10,6 +10,20 @@ type CookieToSet = {
 };
 
 export async function proxy(request: NextRequest) {
+  const pathname = request.nextUrl.pathname;
+  const isProviderProtected = PROVIDER_PROTECTED_PREFIXES.some((prefix) =>
+    pathname.startsWith(prefix)
+  );
+
+  const isPrefetch =
+    request.headers.get("next-router-prefetch") === "1" ||
+    request.headers.get("purpose") === "prefetch";
+
+  // Avoid extra auth/DB round-trips on background RSC prefetches for protected routes
+  if (isPrefetch && isProviderProtected) {
+    return NextResponse.next({ request });
+  }
+
   let supabaseResponse = NextResponse.next({ request });
 
   const supabase = createServerClient(
@@ -33,15 +47,9 @@ export async function proxy(request: NextRequest) {
     }
   );
 
-  // Refresh session cookies on every matched request
   const {
     data: { user },
   } = await supabase.auth.getUser();
-
-  const pathname = request.nextUrl.pathname;
-  const isProviderProtected = PROVIDER_PROTECTED_PREFIXES.some((prefix) =>
-    pathname.startsWith(prefix)
-  );
 
   if (!user && isProviderProtected) {
     const url = request.nextUrl.clone();
@@ -55,7 +63,6 @@ export async function proxy(request: NextRequest) {
     return redirectResponse;
   }
 
-  // Block suspended, revoked, or detached staff from /provider/*
   if (user && isProviderProtected) {
     const { data: profile } = await supabase
       .from("profiles")
