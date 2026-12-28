@@ -11,6 +11,9 @@ import {
   ShieldWarning,
   Copy,
   Check,
+  Camera,
+  Sparkle,
+  X,
 } from "@phosphor-icons/react";
 import { createClient } from "@/lib/supabase/client";
 import {
@@ -36,6 +39,17 @@ function normalizePhone(raw: string): string | null {
   return digits;
 }
 
+type OcrIntakeResponse = {
+  full_name?: string;
+  phone?: string;
+  sex?: "F" | "M";
+  date_of_birth?: string;
+  allergies?: string[];
+  ward_address?: string;
+  low_confidence_fields?: string[];
+  error?: string;
+};
+
 function NewPatientForm() {
   const searchParams = useSearchParams();
   const supabase = useMemo(() => createClient(), []);
@@ -47,6 +61,15 @@ function NewPatientForm() {
   const [allergiesInput, setAllergiesInput] = useState("");
   const [wardAddress, setWardAddress] = useState("");
   const [consentGiven, setConsentGiven] = useState(false);
+
+  // OCR-assisted intake state
+  const [ocrFile, setOcrFile] = useState<File | null>(null);
+  const [ocrPreviewUrl, setOcrPreviewUrl] = useState<string | null>(null);
+  const [extractingOcr, setExtractingOcr] = useState(false);
+  const [ocrUsed, setOcrUsed] = useState(false);
+  const [ocrConfirmed, setOcrConfirmed] = useState(false);
+  const [lowConfidenceFields, setLowConfidenceFields] = useState<string[]>([]);
+  const [ocrNotice, setOcrNotice] = useState("");
 
   const [duplicates, setDuplicates] = useState<DuplicateHit[]>([]);
   const [overrideConfirmed, setOverrideConfirmed] = useState(false);
@@ -62,7 +85,45 @@ function NewPatientForm() {
     activationCode?: string;
   } | null>(null);
 
-  async function findDuplicates(facilityId: string) {
+  function clearOcrFile() {
+    if (ocrPreviewUrl) {
+      URL.revokeObjectURL(ocrPreviewUrl);
+    }
+    setOcrFile(null);
+    setOcrPreviewUrl(null);
+    setOcrNotice("");
+  }
+
+  function handleOcrFileChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0] ?? null;
+    if (ocrPreviewUrl) {
+      URL.revokeObjectURL(ocrPreviewUrl);
+    }
+    setOcrNotice("");
+    setError("");
+    if (!file) {
+      setOcrFile(null);
+      setOcrPreviewUrl(null);
+      return;
+    }
+    if (!file.type.startsWith("image/")) {
+      setError("Please select an image file (JPG, PNG, or WebP) of the cover sheet.");
+      setOcrFile(null);
+      setOcrPreviewUrl(null);
+      return;
+    }
+    setOcrFile(file);
+    setOcrPreviewUrl(URL.createObjectURL(file));
+  }
+
+  async function findDuplicates(
+    facilityId: string,
+    overrideValues?: { fullName?: string; phone?: string; dateOfBirth?: string }
+  ) {
+    const targetName = (overrideValues?.fullName ?? fullName).trim();
+    const targetPhone = (overrideValues?.phone ?? phone).trim();
+    const targetDob = overrideValues?.dateOfBirth ?? dateOfBirth;
+
     setCheckingDupes(true);
     const { data } = await supabase
       .from("patients")
@@ -91,14 +152,92 @@ function NewPatientForm() {
 
     const hits = scoreDuplicateCandidates(
       {
-        fullName: fullName.trim(),
-        phone: normalizePhone(phone) ?? phone.trim(),
-        dateOfBirth: dateOfBirth || undefined,
+        fullName: targetName,
+        phone: normalizePhone(targetPhone) ?? targetPhone,
+        dateOfBirth: targetDob || undefined,
       },
       candidates
     );
     setDuplicates(hits);
     return hits;
+  }
+
+  async function handleExtractCoverSheet() {
+    if (!ocrFile) return;
+    setError("");
+    setOcrNotice("");
+    setOverrideConfirmed(false);
+
+    if (typeof navigator !== "undefined" && !navigator.onLine) {
+      setError(
+        "You appear to be offline. Enter patient details manually for now, or wait for connectivity to run OCR extraction."
+      );
+      return;
+    }
+
+    setExtractingOcr(true);
+    try {
+      const formData = new FormData();
+      formData.append("file", ocrFile);
+
+      const res = await fetch("/api/provider/patients/ocr-intake", {
+        method: "POST",
+        body: formData,
+      });
+
+      const payload = (await res.json().catch(() => ({}))) as OcrIntakeResponse;
+
+      if (!res.ok) {
+        setError(payload.error || "Could not read the cover sheet.");
+        return;
+      }
+
+      const nextName = payload.full_name ?? fullName;
+      const nextPhone = payload.phone ?? phone;
+      const nextDob = payload.date_of_birth ?? dateOfBirth;
+
+      if (payload.full_name) setFullName(payload.full_name);
+      if (payload.phone) setPhone(payload.phone);
+      if (payload.sex === "F" || payload.sex === "M") setSex(payload.sex);
+      if (payload.date_of_birth) setDateOfBirth(payload.date_of_birth);
+      if (payload.allergies?.length) {
+        setAllergiesInput(payload.allergies.join(", "));
+      }
+      if (payload.ward_address) setWardAddress(payload.ward_address);
+
+      setLowConfidenceFields(payload.low_confidence_fields ?? []);
+      setOcrUsed(true);
+      setOcrConfirmed(false);
+      setOcrNotice(
+        "Fields extracted from the cover sheet. Please double-check every field against the physical card before saving."
+      );
+
+      // Proactive duplicate check immediately after OCR prefill
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      if (user) {
+        const { data: profile } = await supabase
+          .from("profiles")
+          .select("facility_id")
+          .eq("id", user.id)
+          .single();
+
+        if (profile?.facility_id && (nextName.trim() || nextPhone.trim())) {
+          await findDuplicates(profile.facility_id, {
+            fullName: nextName,
+            phone: nextPhone,
+            dateOfBirth: nextDob,
+          });
+        }
+      }
+    } catch {
+      setError(
+        "Network error while extracting details. You can still enter the patient details manually."
+      );
+    } finally {
+      setExtractingOcr(false);
+    }
   }
 
   async function issueActivationCode(patientId: string): Promise<string | undefined> {
@@ -138,6 +277,12 @@ function NewPatientForm() {
     }
   }
 
+  function fieldBorderClass(fieldKey: string) {
+    return lowConfidenceFields.includes(fieldKey)
+      ? "border-amber-400 bg-amber-50/40 focus:border-amber-500"
+      : "border-[#CBD5E1] focus:border-[#006EFF]";
+  }
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError("");
@@ -147,6 +292,12 @@ function NewPatientForm() {
 
     if (!fullName.trim()) {
       setError("Please enter the patient's full name.");
+      return;
+    }
+    if (ocrUsed && !ocrConfirmed) {
+      setError(
+        "Please tick the OCR verification box confirming you checked the extracted details against the physical card."
+      );
       return;
     }
     if (!consentGiven) {
@@ -234,6 +385,10 @@ function NewPatientForm() {
     setAllergiesInput("");
     setWardAddress("");
     setConsentGiven(false);
+    setOcrUsed(false);
+    setOcrConfirmed(false);
+    setLowConfidenceFields([]);
+    clearOcrFile();
     setDuplicates([]);
     setOverrideConfirmed(false);
   }
@@ -247,6 +402,83 @@ function NewPatientForm() {
         <p className="text-sm text-[#64748B] mt-0.5">
           Give a lifelong HealthPad ID after checking for existing clinic folders.
         </p>
+      </div>
+
+      {/* Optional OCR Cover-Sheet Prefill Card */}
+      <div className="rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] p-4 sm:p-5 space-y-3">
+        <div className="flex items-start justify-between gap-3">
+          <div className="space-y-0.5">
+            <div className="flex items-center gap-1.5 text-xs font-semibold text-[#0A1628]">
+              <Sparkle className="w-4 h-4 text-[#006EFF]" />
+              <span>Optional: Scan cover sheet to prefill</span>
+            </div>
+            <p className="text-[11px] text-[#64748B]">
+              Snap a patient card or legacy folder cover. AI extracts the fields for you to verify before creating an ID.
+            </p>
+          </div>
+          {ocrFile && (
+            <button
+              type="button"
+              onClick={clearOcrFile}
+              className="p-1 rounded-md text-[#64748B] hover:text-[#0A1628] hover:bg-white"
+              aria-label="Remove scanned image"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          )}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2.5">
+          <label className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-white border border-[#CBD5E1] text-xs font-semibold text-[#0A1628] hover:bg-slate-50 cursor-pointer">
+            <Camera className="w-4 h-4 text-[#006EFF]" />
+            <span>{ocrFile ? "Change Photo" : "Snap / Upload Photo"}</span>
+            <input
+              type="file"
+              accept="image/*"
+              capture="environment"
+              onChange={handleOcrFileChange}
+              className="hidden"
+            />
+          </label>
+
+          {ocrFile && (
+            <button
+              type="button"
+              onClick={() => void handleExtractCoverSheet()}
+              disabled={extractingOcr}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#0A1628] text-white text-xs font-semibold hover:bg-[#1E293B] disabled:opacity-60"
+            >
+              <Sparkle className="w-3.5 h-3.5" />
+              <span>{extractingOcr ? "Extracting..." : "Extract Details"}</span>
+            </button>
+          )}
+        </div>
+
+        {ocrPreviewUrl && (
+          <div className="pt-1 flex items-center gap-3">
+            <img
+              src={ocrPreviewUrl}
+              alt="Scanned patient cover sheet preview"
+              className="h-16 w-16 rounded-lg object-cover border border-[#CBD5E1] bg-white"
+            />
+            <div className="text-[11px] text-[#64748B] min-w-0">
+              <p className="font-medium text-[#0A1628] truncate">{ocrFile?.name}</p>
+              <p>Keep the physical sheet beside you while confirming extracted values.</p>
+            </div>
+          </div>
+        )}
+
+        {ocrNotice && (
+          <div className="p-2.5 rounded-lg bg-blue-50 border border-blue-200 text-[11px] text-blue-900">
+            {ocrNotice}
+            {lowConfidenceFields.length > 0 && (
+              <span className="block mt-1 font-semibold text-amber-900">
+                Please pay extra attention to highlighted fields:{" "}
+                {lowConfidenceFields.join(", ")}.
+              </span>
+            )}
+          </div>
+        )}
       </div>
 
       {createdFolder && (
@@ -388,7 +620,7 @@ function NewPatientForm() {
               setOverrideConfirmed(false);
             }}
             placeholder="e.g. Folake Adeyemi"
-            className="w-full h-11 px-3.5 rounded-lg border border-[#CBD5E1] text-sm focus:outline-none focus:border-[#006EFF]"
+            className={`w-full h-11 px-3.5 rounded-lg border text-sm focus:outline-none ${fieldBorderClass("full_name")}`}
           />
         </div>
 
@@ -403,7 +635,7 @@ function NewPatientForm() {
                 setOverrideConfirmed(false);
               }}
               placeholder="0803 000 0000"
-              className="w-full h-11 px-3.5 rounded-lg border border-[#CBD5E1] text-sm focus:outline-none focus:border-[#006EFF]"
+              className={`w-full h-11 px-3.5 rounded-lg border text-sm focus:outline-none ${fieldBorderClass("phone")}`}
             />
           </div>
 
@@ -412,7 +644,7 @@ function NewPatientForm() {
             <select
               value={sex}
               onChange={(e) => setSex(e.target.value as "F" | "M")}
-              className="w-full h-11 px-3 rounded-lg border border-[#CBD5E1] text-sm bg-white"
+              className={`w-full h-11 px-3 rounded-lg border text-sm bg-white focus:outline-none ${fieldBorderClass("sex")}`}
             >
               <option value="F">Female</option>
               <option value="M">Male</option>
@@ -430,7 +662,7 @@ function NewPatientForm() {
                 setDateOfBirth(e.target.value);
                 setOverrideConfirmed(false);
               }}
-              className="w-full h-11 px-3 rounded-lg border border-[#CBD5E1] text-sm focus:outline-none focus:border-[#006EFF]"
+              className={`w-full h-11 px-3 rounded-lg border text-sm focus:outline-none ${fieldBorderClass("date_of_birth")}`}
             />
           </div>
         </div>
@@ -445,7 +677,7 @@ function NewPatientForm() {
               value={allergiesInput}
               onChange={(e) => setAllergiesInput(e.target.value)}
               placeholder="e.g. Penicillin, Sulfa"
-              className="w-full h-11 px-3.5 rounded-lg border border-[#CBD5E1] text-sm focus:outline-none focus:border-[#006EFF]"
+              className={`w-full h-11 px-3.5 rounded-lg border text-sm focus:outline-none ${fieldBorderClass("allergies")}`}
             />
           </div>
 
@@ -458,10 +690,26 @@ function NewPatientForm() {
               value={wardAddress}
               onChange={(e) => setWardAddress(e.target.value)}
               placeholder="e.g. Turaki A Ward, Kaduna"
-              className="w-full h-11 px-3.5 rounded-lg border border-[#CBD5E1] text-sm focus:outline-none focus:border-[#006EFF]"
+              className={`w-full h-11 px-3.5 rounded-lg border text-sm focus:outline-none ${fieldBorderClass("ward_address")}`}
             />
           </div>
         </div>
+
+        {ocrUsed && (
+          <label className="flex items-start gap-2.5 p-3.5 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-950">
+            <input
+              type="checkbox"
+              checked={ocrConfirmed}
+              onChange={(e) => setOcrConfirmed(e.target.checked)}
+              className="mt-0.5 rounded border-amber-400"
+            />
+            <span>
+              <span className="text-red-600">*</span> I verified these
+              OCR-extracted details against the physical patient card or cover
+              sheet.
+            </span>
+          </label>
+        )}
 
         <label className="flex items-start gap-2.5 p-3.5 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] text-xs text-[#0A1628]">
           <input
@@ -478,7 +726,7 @@ function NewPatientForm() {
 
         <button
           type="submit"
-          disabled={submitting || checkingDupes}
+          disabled={submitting || checkingDupes || extractingOcr}
           className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#006EFF] text-white text-xs font-semibold hover:bg-[#0058CC] disabled:opacity-60"
         >
           <UserPlus className="w-4 h-4" />
