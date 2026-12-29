@@ -2,7 +2,7 @@
 
 **Unified Digital Patient Records & Automated Primary Healthcare Reporting**
 
-HealthPad is an AI-assisted primary healthcare record and reporting system built for Nigerian Primary Healthcare Centres (PHCCs) as part of the **African Technology Forum (ATF) AI Challenge 2026** (Brief: *Fragmented Paper-Based Primary Healthcare Records and Reporting*).
+HealthPad is an AI-assisted primary healthcare record and reporting system built for Nigerian Primary Healthcare Centres (PHCCs) as part of the **African Technology Forum (ATF) AI Challenge 2026** (Brief: *Fragmented Paper Records and Manual Reporting in Primary Clinics*).
 
 By bridging existing paper workflows with mobile-first digital record management, HealthPad eliminates missing and duplicate patient folders, preserves continuity of care across clinic departments, and automates monthly **NHMIS** reporting summaries ready for **DHIS2** submission.
 
