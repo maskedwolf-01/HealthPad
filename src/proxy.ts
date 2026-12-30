@@ -9,6 +9,12 @@ type CookieToSet = {
   options: CookieOptions;
 };
 
+function copyCookies(from: NextResponse, to: NextResponse) {
+  from.cookies.getAll().forEach((cookie) => {
+    to.cookies.set(cookie.name, cookie.value);
+  });
+}
+
 export async function proxy(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
   const isProviderProtected = PROVIDER_PROTECTED_PREFIXES.some((prefix) =>
@@ -19,7 +25,6 @@ export async function proxy(request: NextRequest) {
     request.headers.get("next-router-prefetch") === "1" ||
     request.headers.get("purpose") === "prefetch";
 
-  // Avoid extra auth/DB round-trips on background RSC prefetches for protected routes
   if (isPrefetch && isProviderProtected) {
     return NextResponse.next({ request });
   }
@@ -57,34 +62,33 @@ export async function proxy(request: NextRequest) {
     url.searchParams.set("next", pathname);
 
     const redirectResponse = NextResponse.redirect(url);
-    supabaseResponse.cookies.getAll().forEach((cookie) => {
-      redirectResponse.cookies.set(cookie.name, cookie.value);
-    });
+    copyCookies(supabaseResponse, redirectResponse);
     return redirectResponse;
   }
 
   if (user && isProviderProtected) {
-    const { data: profile } = await supabase
+    const { data: profile, error: profileError } = await supabase
       .from("profiles")
       .select("facility_id, membership_status")
       .eq("id", user.id)
       .maybeSingle();
 
-    const status = profile?.membership_status;
-    if (
-      status === "suspended" ||
-      status === "revoked" ||
-      !profile?.facility_id
-    ) {
-      const url = request.nextUrl.clone();
-      url.pathname = "/login";
-      url.searchParams.set("reason", "access_revoked");
+    // Do not falsely revoke access on transient profile lookup failures
+    if (!profileError) {
+      const status = profile?.membership_status;
+      if (
+        status === "suspended" ||
+        status === "revoked" ||
+        !profile?.facility_id
+      ) {
+        const url = request.nextUrl.clone();
+        url.pathname = "/login";
+        url.searchParams.set("reason", "access_revoked");
 
-      const redirectResponse = NextResponse.redirect(url);
-      supabaseResponse.cookies.getAll().forEach((cookie) => {
-        redirectResponse.cookies.set(cookie.name, cookie.value);
-      });
-      return redirectResponse;
+        const redirectResponse = NextResponse.redirect(url);
+        copyCookies(supabaseResponse, redirectResponse);
+        return redirectResponse;
+      }
     }
   }
 
