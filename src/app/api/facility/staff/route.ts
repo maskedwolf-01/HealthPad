@@ -13,11 +13,15 @@ export async function PATCH(req: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const { data: actor } = await supabase
+  const { data: actor, error: actorErr } = await supabase
     .from("profiles")
     .select("role, facility_id")
     .eq("id", user.id)
-    .single();
+    .maybeSingle();
+
+  if (actorErr) {
+    return NextResponse.json({ error: actorErr.message }, { status: 500 });
+  }
 
   if (!actor?.facility_id || actor.role !== "facility_head") {
     return NextResponse.json(
@@ -50,12 +54,16 @@ export async function PATCH(req: Request) {
     );
   }
 
-  const { data: target } = await supabase
+  const { data: target, error: targetErr } = await supabase
     .from("profiles")
     .select("id, facility_id, membership_status")
     .eq("id", memberId)
     .eq("facility_id", actor.facility_id)
     .maybeSingle();
+
+  if (targetErr) {
+    return NextResponse.json({ error: targetErr.message }, { status: 500 });
+  }
 
   if (!target) {
     return NextResponse.json(
@@ -64,8 +72,6 @@ export async function PATCH(req: Request) {
     );
   }
 
-  // When revoking or suspending, detach from facility_id (or keep facility_id null if revoked)
-  // while preserving historical encounters/audit_logs.
   const updatePayload: {
     membership_status: string;
     facility_id?: string | null;
@@ -81,16 +87,29 @@ export async function PATCH(req: Request) {
     updatePayload.quick_pin_hash = null;
   }
 
-  const { error: updateErr } = await supabase
+  const { data: updated, error: updateErr } = await supabase
     .from("profiles")
     .update(updatePayload)
-    .eq("id", memberId);
+    .eq("id", memberId)
+    .eq("facility_id", actor.facility_id)
+    .select("id, membership_status, facility_id")
+    .maybeSingle();
 
   if (updateErr) {
     return NextResponse.json({ error: updateErr.message }, { status: 500 });
   }
 
-  await supabase.from("audit_logs").insert({
+  if (!updated) {
+    return NextResponse.json(
+      {
+        error:
+          "Staff update was not applied (check Supabase RLS UPDATE policy on profiles for facility_head).",
+      },
+      { status: 403 }
+    );
+  }
+
+  const { error: auditErr } = await supabase.from("audit_logs").insert({
     facility_id: actor.facility_id,
     actor_id: user.id,
     action:
@@ -109,7 +128,10 @@ export async function PATCH(req: Request) {
   });
 
   return NextResponse.json({
-    member_id: memberId,
-    membership_status: nextStatus,
+    member_id: updated.id,
+    membership_status: updated.membership_status,
+    facility_id: updated.facility_id,
+    audit_logged: !auditErr,
+    audit_warning: auditErr?.message ?? null,
   });
 }
